@@ -58,6 +58,95 @@ Everything for this result is collected in [`perception-pipeline/`](perception-p
 that did not help are also in the code: a state-space memory layer in place of the frame stack (`fpv/student_ssm.py`)
 and a memory layer on top of it (`fpv/student_mem.py`).
 
+### Estimator v6
+
+The flights the pipeline loses are lost in the written estimator, not in the networks. In recorded failures the policy
+is shown its next gate in the wrong place before it crashes or stops. On the figure-8 with exact gate corners that holds
+for 192 of 206 crashes. `--est v6` turns on ten fixes in the estimator that address this. They are listed in
+`PRESETS["v6"]` in `fpv/perception/estimator.py`. All of them are off by default, and without the preset the estimator
+behaves as published, bit for bit. No network is retrained. The tables are the published policy and detector on the
+same flights, once with the published estimator and once with v6.
+
+The first table is the detector noise model, `scripts/eval_est.py --conditions x1`. It adds the noise model the policy
+was trained with to the true corners and renders no frames. 2,048 flights per row, three laps completed:
+
+| Track | Published estimator | v6 | Flights won / lost | v6, first gate announced |
+|---|---|---|---|---|
+| Unseen random tracks | 92.5% | 99.1% | 145 / 9 | 99.3% |
+| Circuit | 98.2% | 99.5% | 34 / 7 | 99.8% |
+| Clockwise | 98.0% | 99.9% | 40 / 2 | 99.7% |
+| Figure-8 | 80.1% | 99.1% | 404 / 15 | 99.7% |
+| Slalom | 79.2% | 98.3% | 411 / 20 | 99.3% |
+| Climb and dive | 85.3% | 95.3% | 282 / 77 | 99.6% |
+| Sprint into a hairpin | 91.9% | 99.0% | 161 / 16 | 99.4% |
+| Split-S, its own policy | 95.2% | 98.3% | 81 / 16 | |
+
+Every row differs with p < 0.001 in an exact McNemar test on the flights that changed, computed by
+`scripts/compare_runs.py`. The last column is `--known-start`, which tells the pipeline which gate comes first. The
+split-S row is `scripts/acro_est.py`.
+
+Real detector, the same flights for both estimators:
+
+| Test | Flights | Published estimator | v6 | Flights won / lost |
+|---|---|---|---|---|
+| Synthetic renderer, unseen random tracks | 1,024 | 93.5% | 99.4% | 65 / 4 |
+| Unreal, slalom | 48 | 41 of 48 | 48 of 48 | 7 / 0 |
+| Unreal, figure-8 | 24 | 21 of 24 | 24 of 24 | 3 / 0 |
+| Unreal, split-S | 24 | 23 of 24 | 23 of 24 | 1 / 1 |
+
+The synthetic-renderer row is the first 1,024 of the 2,048 flights behind the 93.8% at the top of this section. The
+first 24 Unreal slalom flights and the split-S flights are the ones listed there, rerun on one RTX 4090, and the same
+flights fail with the published estimator as in the published per-flight files. On the 72 slalom and figure-8 flights
+together v6 wins 10 and loses none, p = 0.002. On the split-S it is level with the published estimator. Detector,
+estimator and policy take 1.7 ms per control step on an RTX 4090 with either estimator.
+
+What the fixes change:
+
+- **Range of far gates**, `size_range="angular"`. Far gates get their range from the angle between the rays through
+  two corners. The longest pixel edge reads a gate near the image border up to 41% too near, because a pinhole camera
+  stretches the border.
+- **Tilt in the first frames**, `tilt_fast` and `tilt_full_frames`. The estimator starts level and the drone does not.
+  For the first 20 tilt measurements a near gate gives the whole up vector, and those measurements are averaged in
+  directly.
+- **Tie-breaks at the first lock**, `fit_weight`, `next_seen_weight` and `entry_weight`. Several matchings of the
+  gates in view to the course list explain the same detections. The estimator now prefers the one that fits closest,
+  names a next gate the camera sees, and enters a near gate from the right side.
+- **Far gates can anchor a matching**, `anchor_range`. Gates up to 8 m away qualify, where the limit was 3.55 m.
+- **The belief is scored like its rivals**, `scur_rigid`, `reloc_evidence` and `pass_dir`. The estimator scores its
+  belief against a rigid fit of the list instead of its own tracked gates, switches sooner on strong evidence, and
+  remembers which way the drone went through a gate.
+- **A standstill moves the belief on**, `stall_steps`. The policy hovers when it is shown a course it cannot fly.
+  After 0.6 s of that, the estimator offers a matching it has not tried.
+
+Two things did not survive the split-S. A prior on course order, `order_weight`, won 19 flights of 14,336 on the
+six-gate tracks and cost 30 crashes in the dive of 2,048 split-S flights with exact corners, so it is not in the
+preset. And the whole up vector of a near gate used to count for the whole flight. In Unreal that crashed 3 of 24
+split-S flights right after the high gate, which is why it is now limited to the first 20 measurements.
+
+On the climb and dive 4.7% of the flights still fail. Four of its legs have the same shape in plan, so the first two
+gates do not say which leg the drone is on, and the third gate comes into view only after the second is passed. No
+estimator rule can replace the missing fact. The last column of the first table shows what announcing the start gate
+does.
+
+```bash
+P=runs/percep/policy/train/est_rand_v5/ckpt_latest.pkl
+E=runs/exp/stage4
+python scripts/eval_est.py --policy $P --conditions perfect,x1 --out $E/base
+python scripts/eval_est.py --policy $P --conditions perfect,x1 --out $E/v6 --est v6
+python scripts/compare_runs.py $E/base/eval_x1.json $E/v6/eval_x1.json --label-a published --label-b v6
+python scripts/eval_est.py --policy $P --conditions x1 --out $E/no_tilt --est v6 tilt_fast=False   # one option off
+A=runs/percep/policy/train/est_acro_v5/ckpt_eval1.pkl                                             # the split-S
+python scripts/acro_est.py --policy $A --conditions perfect,x1 --episodes 2048 --out runs/exp/acro/v6 --est v6
+```
+
+`scripts/eval_stage5.py` and `scripts/stage6_unreal.py` take the same `--est v6`. `scripts/diag_belief.py` records
+what the estimator believed at every step of the failed flights and `scripts/diag_belief_plot.py` draws it.
+
+The experiments behind these tables are in [`../fpv-improvements/`](../fpv-improvements/): the result file of every
+run, the scripts that ran them on one RTX 4090, and two reports built from the result files.
+`report/out/fpv-racing-comparison.pdf` there sets the published estimator next to v6, and
+`report/out/fpv-racing-report.pdf` has the diagnosis and every fix.
+
 ## Result
 
 Closed loop in Unreal, student alone, 20 s per episode. The teacher flies the same layouts, physics and spawns.
@@ -195,6 +284,11 @@ python3.12 -m venv .venv-sim && .venv-sim/bin/pip install crazyflow "jax[cuda12]
 bash scripts/setup_airsim.sh     # Project AirSim v1.0.1 Blocks build + client venv, under $FPV_AIRSIM_ROOT
 ```
 
+`requirements-sim.txt` pins the package versions the "Estimator v6" numbers ran on
+(`pip install -r requirements-sim.txt`). Those evaluations fit one 24 GB card: `scripts/eval_est.py` as it is,
+`scripts/eval_stage5.py` in slices of 256 flights (`--idx a:b`, pooled with `scripts/pool_stage5.py`), Unreal with four
+instances.
+
 ## Run
 
 ```bash
@@ -219,16 +313,16 @@ $py scripts/run_dagger.py --out runs/student/synth3 --data-dir /tmp/fpv_student/
 $py scripts/rerender_dagger_shards.py --src /tmp/fpv_student/synth3 --out $R/data --renderer airsim \
     --renderer-args "$UE" --width 320 --height 180 --steps 600
 $py scripts/train_student.py --data $R/data --init runs/student/synth2_hr/ckpt_r04.pkl --steps 8000 --out $R/pre_synth/ckpt.pkl
-$py scripts/eval_student.py $R/pre_synth/ckpt.pkl --renderer airsim --renderer-args "$UE" --episodes 24 --nominal-episodes 0 \
-    --steps 1000 --skip-teacher --sim-device cpu --save-data $R/data --save-round 12 --out $R/pre_synth/eval.json
+$py scripts/eval_student.py $R/pre_synth/ckpt.pkl --teacher $T --renderer airsim --renderer-args "$UE" --episodes 24 --nominal-episodes 0 \
+    --steps 1000 --skip-teacher --sim-device cpu --seed 12345 --save-training-data $R/data --save-round 12
 
 # 4. three correction rounds flown by the student in Unreal
 $py scripts/run_dagger.py --out $R --renderer airsim --renderer-args "$UE" --sim-device cpu --init $R/pre_synth/ckpt.pkl \
     --first-round 13 --rounds 16 --steps 0 --beta 0 --train-steps 3000 --eval-episodes 48 --eval-steps 1000 --eval-as-data --resume
 
 # 5. final evaluation and video (pilot's view + chase + overview)
-$py scripts/eval_student.py $R/ckpt_latest.pkl --renderer airsim --renderer-args "$UE" --episodes 216 --nominal-episodes 24 \
-    --steps 1000 --sim-device cpu --out $R/best/eval.json
+$py scripts/eval_student.py $R/ckpt_latest.pkl --teacher $T --renderer airsim --renderer-args "$UE" --episodes 216 --nominal-episodes 24 \
+    --steps 1000 --sim-device cpu --seed 12346 --held-out-from $R/data --out $R/best/eval.json
 $py scripts/student_flight_video.py $R/ckpt_latest.pkl --teacher $T --renderer airsim --renderer-args "$UE" --sim-device cpu \
     --seed 2026 --scenario circuit --out $R/best/third_person
 
@@ -254,10 +348,19 @@ $py scripts/eval_student.py runs/student/ue_tracks/two/ckpt_r33.pkl --teacher ru
     --renderer airsim --renderer-args "$HL" --scenarios figure8 --episodes 96 --nominal-episodes 24 --seed 950001
 ```
 
-Step 3 also evaluated a from-scratch network the same way, and both evaluations were stored as round 12 of the data.
-Because that step and step 5 use `eval_student.py`'s default seed, pass a different `--seed` in one of them to keep
-all final episodes held out. `scripts/node_step.sh` and `scripts/sync_*.sh` run the above as Slurm job steps from a
+Step 3 also evaluated a from-scratch network the same way, and both evaluations were stored as round 12 of the data
+(`--save-training-data`: such a run prints its result and takes no `--out`). The published evaluation of step 5 ran
+with the seed of step 3, 12345, which is why its first 24 episodes are left out of the result table. With another
+seed and `--held-out-from $R/data`, as written above, `eval_student.py` refuses a seed that produced training data and
+all 216 episodes are held out. `scripts/node_step.sh` and `scripts/sync_*.sh` run the above as Slurm job steps from a
 laptop (`LOGIN`, `JOB`, `NODE_DIR`).
+
+## Tests
+
+`python -m pytest tests -q` runs 14 tests of the camera geometry, the estimator and the paired comparison. They need
+`jax`, `numpy` and `pytest`, not the simulator, and take under a minute on a CPU. `tests/kinematic.py` is the bench
+behind the estimator tests: a point drone follows a smooth path through a track, the camera model projects the gates,
+and the estimator runs on those detections and a matching IMU signal.
 
 ## Limits
 

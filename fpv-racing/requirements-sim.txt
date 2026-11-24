@@ -1,0 +1,14 @@
+# The simulator environment this repository was last run with: Python 3.12.16, Linux x86_64, CUDA 12, RTX 4090.
+#   python3.12 -m venv .venv-sim && .venv-sim/bin/pip install -r requirements-sim.txt
+# The README's unpinned install line resolves to newer versions as they appear; these are the ones that reproduced
+# the teacher tables and ran the perception pipeline (113 packages in all with their dependencies).
+crazyflow==0.4.0
+jax[cuda12]==0.12.1
+flax==0.12.12
+optax==0.2.9
+mujoco==4.0.1
+numpy==2.5.5
+scipy==1.18.1
+matplotlib==3.11.2
+imageio-ffmpeg==0.8.1
+pytest==9.2.0  # tests/ only
