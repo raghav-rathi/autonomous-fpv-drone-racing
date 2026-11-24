@@ -234,6 +234,14 @@ def columns(rec, idx):
     return {k: v[:, idx] for k, v in rec.items()}
 
 
+def per_flight(rec):
+    """Gates passed, outcome (0 time limit, 1 gate crash, 2 ground, 3 out of bounds) and steps flown of every
+    flight, in batch order: two runs over the same episodes can then be compared flight by flight."""
+    ended = rec["ended"]
+    oc = np.where(ended.any(0), rec["outcome"][ended.argmax(0), np.arange(ended.shape[1])], 0)
+    return {"gates": rec["passed"].sum(0).tolist(), "outcome": oc.tolist(), "steps": rec["alive"].sum(0).tolist()}
+
+
 def summary_line(name, m, p):
     lt = m["lap_time_s"]["flying_mean"]
     return (f"{name:>16}: 3 laps {m['frac_3_laps']:.4f} crash {m['crash_rate']:.4f} /min {m['crashes_per_flight_minute']:.3f} "
@@ -272,7 +280,7 @@ def main():
                "scenario_episodes": args.scenario_episodes, "est_env": dataclasses.asdict(ecfg)}  # fmt: skip
         env = EstEnv(dataclasses.replace(env_cfg, n_envs=args.episodes), ecfg)
         rec = make_rollout(env, act)(jax.random.key(args.seed))
-        res["random"] = metrics(rec, 6, dt) | {"perception": percep_metrics(rec, dt)}
+        res["random"] = metrics(rec, 6, dt) | {"perception": percep_metrics(rec, dt), "per_flight": per_flight(rec)}
         print(f"[{cond}] " + summary_line("random", res["random"], res["random"]["perception"]), flush=True)
         del rec
         if names:
@@ -284,7 +292,7 @@ def main():
             res["scenarios"] = {}
             for b, name in enumerate(names):
                 r = columns(rec, np.arange(b * E, (b + 1) * E))
-                res["scenarios"][name] = metrics(r, 6, dt) | {"perception": percep_metrics(r, dt)}
+                res["scenarios"][name] = metrics(r, 6, dt) | {"perception": percep_metrics(r, dt), "per_flight": per_flight(r)}
                 print(f"[{cond}] " + summary_line(name, res["scenarios"][name], res["scenarios"][name]["perception"]),
                       flush=True)  # fmt: skip
             del rec

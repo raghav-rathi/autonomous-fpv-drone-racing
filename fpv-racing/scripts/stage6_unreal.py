@@ -768,7 +768,7 @@ def mode_fly(a):
     from fpv.env_est import EstEnv, condition
     from fpv.perception.detector import load_detector
 
-    a.est, a.source, a.cond, a.imu_scale = [], "detector", "x1", None
+    a.source, a.cond, a.imu_scale = "detector", "x1", None
     act, env_cfg, est_cfg = policy_and_est(a)
     dt = 1 / env_cfg.policy_hz
     det = load_detector(a.detector)
@@ -868,7 +868,7 @@ def report_block(out, block, tag, dt, a, analyse):
     res = dict(mode="fly_unreal", block=block, known_start="_known" in tag, nominal="_nominal" in tag,
                fb_seed=a.fb_seed if "_nominal" in tag else None, detector=a.detector, thr=a.thr, policy=a.policy,
                seed=a.seed if block == "random" else a.seed + 20, batch=a.batch, idx=idx[o].tolist(), flights=int(len(idx)),
-               steps=a.steps, renderer=json.loads(a.ue))  # fmt: skip
+               steps=a.steps, renderer=json.loads(a.ue), est_overrides=a.est)  # fmt: skip
     res |= analyse(rec, dt)
     res["per_flight"] = per_flight(rec, dt)
     (out / f"{block}{tag}.json").write_text(json.dumps(res, indent=1, default=float))
@@ -893,7 +893,7 @@ def mode_video(a):
     from fpv.closed_loop import FlightBatch
     from fpv.perception.detector import load_detector
 
-    a.est, a.source, a.cond, a.imu_scale = [], "detector", "x1", None
+    a.source, a.cond, a.imu_scale = "detector", "x1", None
     act, _, est_cfg = policy_and_est(a)
     det = load_detector(a.detector)
     out = Path(a.out)
@@ -1354,6 +1354,8 @@ def main():
     ap.add_argument("--policy", default=POLICY)
     ap.add_argument("--thr", type=float, default=0.3)
     ap.add_argument("--known-start", action="store_true")
+    ap.add_argument("--est", nargs="*", default=[], metavar="field=value",
+                    help="fly / video: estimator overrides on top of the policy checkpoint's config (v6 = the v6 preset)")
     ap.add_argument("--nominal", action="store_true", help="fly: FlightBatch nominal flights (seed --fb-seed) on the layout")
     ap.add_argument("--synth-batch", type=int, default=0,
                     help="fly: plumbing check, stage 5's synthetic frames instead of Unreal, this many flights per batch")

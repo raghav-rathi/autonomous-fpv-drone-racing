@@ -19,6 +19,8 @@ The estimator config: the est-policy checkpoint's, or for ``teacher:`` the stage
                true up vector angle (deg, mean / p95 / max), wrong-next-gate share, next-gate pose wrong share
                (|estimated - true next-gate centre| in the body frame > max(0.5 m, 0.15 * distance), as eval_est),
                lock share
+  per_flight  gates passed, outcome and steps flown of every flight (`eval_est.per_flight`), for the flight-by-flight
+               comparison of two estimator configurations on the same episodes (`scripts/compare_runs.py`)
 """
 
 from __future__ import annotations
@@ -176,6 +178,7 @@ def main():
     act, env_cfg, p_ecfg = make_policy(args.policy)
     est_cfg = p_ecfg.est if p_ecfg is not None else dataclasses.replace(condition("x1").est, **V5)
     from check_estimator_sweep import parse_variant
+    from eval_est import per_flight
 
     est_cfg = dataclasses.replace(est_cfg, **parse_variant(",".join(args.est)))
     env_cfg = dataclasses.replace(env_cfg, rand_action_noise=0.0, p_wide=0.0, n_envs=args.episodes)
@@ -188,7 +191,8 @@ def main():
         am = eval_acro.acro_metrics(rec, dt)
         am.pop("_dives")
         res = dict(policy=args.policy, condition=cond, seed=args.seed, episodes=args.episodes, track=env_cfg.track,
-                   est=dataclasses.asdict(est_cfg), standard=m, crash_phase=crash_phase(rec), perception=percep(rec), **am)  # fmt: skip
+                   est=dataclasses.asdict(est_cfg), standard=m, crash_phase=crash_phase(rec), perception=percep(rec),
+                   per_flight=per_flight(rec), **am)  # fmt: skip
         (out / f"acro_est_{cond}.json").write_text(json.dumps(res, indent=1))
         d = am["dive"]
         print(f"[{cond}] " + eval_acro.et.line(env_cfg.track, m), flush=True)

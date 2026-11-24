@@ -34,12 +34,19 @@ from fpv.env_est import EstEnv, condition  # noqa: E402
 
 
 def parse_variant(v: str) -> dict:
+    """``field=value,...`` -> overrides. A name without ``=`` is a preset of `fpv.perception.estimator.PRESETS`
+    (``v6`` = every v6 option on); later fields override it. String fields take a bare word (size_range=angular)."""
     if v.strip() in ("", "base"):
         return {}
+    from fpv.perception.estimator import PRESETS, EstConfig
+
     out = {}
     for kv in v.split(","):
-        k, val = kv.split("=", 1)
-        out[k.strip()] = ast.literal_eval(val.strip())
+        if "=" not in kv:
+            out |= PRESETS[kv.strip()]
+            continue
+        k, val = (s.strip() for s in kv.split("=", 1))
+        out[k] = val if isinstance(getattr(EstConfig(), k, None), str) else ast.literal_eval(val)
     return out
 
 
