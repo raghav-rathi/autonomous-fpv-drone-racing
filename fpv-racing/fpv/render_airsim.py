@@ -58,6 +58,7 @@ import socket
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import uuid
@@ -866,7 +867,7 @@ class AirsimRenderer:
         self._gates_yaw = np.repeat(np.asarray(gates_yaw, np.float64)[None], self.n, 0)
         # scratch names carry the owning pid; remove what a killed process left behind (close() and
         # atexit cannot run on SIGKILL/SIGTERM)
-        for path in Path("/tmp").glob("fpv_airsim_run_*"), Path("/dev/shm").glob("fpv_airsim_*.u8"):
+        for path in Path(tempfile.gettempdir()).glob("fpv_airsim_run_*"), Path("/dev/shm").glob("fpv_airsim_*.u8"):
             for p in path:
                 pid = p.name.replace("fpv_airsim_run_", "").replace("fpv_airsim_", "").split("_")[0]
                 try:
@@ -875,7 +876,7 @@ class AirsimRenderer:
                 except OSError:
                     pass
         tag = f"{os.getpid()}_{uuid.uuid4().hex[:8]}"
-        self._run_dir = f"/tmp/fpv_airsim_run_{tag}"
+        self._run_dir = os.path.join(tempfile.gettempdir(), f"fpv_airsim_run_{tag}")  # honours TMPDIR
         self._shm_path = f"/dev/shm/fpv_airsim_{tag}.u8"
         os.makedirs(self._run_dir)
         self._frames = np.memmap(self._shm_path, np.uint8, "w+", shape=(self.n, CHUNK, self.height, self.width, 3))

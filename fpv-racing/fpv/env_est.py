@@ -165,7 +165,7 @@ class EstEnv:
             ds, is_, lat_new = self._scales(ks, n)
             k_d, k_i = jax.random.split(kn)
             det_st = detnoise.det_reset_masked(det_st, k_d, done, ds)
-            imu_st = imu.imu_reset_masked(imu_st, k_i, done, is_)
+            imu_st = imu.imu_reset_masked(imu_st, k_i, done, is_, self.ecfg.imu)
             est_st = estimator.est_reset_masked(est_st, done, self.ecfg.est)
             lat = jnp.where(done, lat_new, lat)
             sidx = jnp.where(done, self._start_idx(race), sidx)

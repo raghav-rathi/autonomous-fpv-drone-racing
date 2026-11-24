@@ -69,8 +69,8 @@ def imu_init(key, scale, cfg: IMUConfig = IMUConfig()) -> IMUState:
     return IMUState(u(k1, cfg.gyro_bias0), u(k2, cfg.acc_bias0), u(k3, cfg.gyro_scale_err), scale)
 
 
-def imu_reset_masked(state: IMUState, key, mask, scale) -> IMUState:
-    new = imu_init(key, scale)
+def imu_reset_masked(state: IMUState, key, mask, scale, cfg: IMUConfig = IMUConfig()) -> IMUState:
+    new = imu_init(key, scale, cfg)
     return jax.tree.map(lambda a, b: jnp.where(mask.reshape(-1, *[1] * (a.ndim - 1)), a, b), new, state)
 
 

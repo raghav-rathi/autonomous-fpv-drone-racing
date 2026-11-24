@@ -11,9 +11,10 @@ Method (near gates): planar homography from the 4 point pairs (exact DLT, 8x8 so
 rotation and translation (scale = mean of the first two column norms, symmetric orthonormalisation of the
 two plane axes), then ``refine_iters`` Gauss-Newton steps on the 6-dof pose minimising the pixel
 reprojection error. Far gates (a few px): DLT range is dominated by corner noise (detector worker,
-preliminary model: -41 % bias at 4-8 m), so the range comes from the apparent size, 1.07 * f * 0.4 m /
-longest quad edge, along the ray through the intersection of the diagonals (bearing is good at every
-distance). The two ranges are blended linearly between PNP_NEAR and PNP_FAR (by the size-based range);
+preliminary model: -41 % bias at 4-8 m), so the range comes from the apparent size, along the ray through the
+intersection of the diagonals (bearing is good at every distance): from the longest pixel edge (``size_range=
+"edge_px"``, the published estimator) or from the angular size (``"angular"``; see `SIZE_RANGES` below for why).
+The two ranges are blended linearly between PNP_NEAR and PNP_FAR (by the size-based range);
 ``w_pnp`` is that blend weight, and the PnP orientation (normal, in-plane axes) should be trusted with it.
 Quality in [0, 1] (0 = unusable) combines:
   * apparent size sqrt(area) in px (tiny gates -> 0) and a convex quad,
@@ -101,13 +102,21 @@ def _refine(R, t, xy, iters: int):
     return R1.reshape(*shp, 3, 3), t1.reshape(*shp, 3)
 
 
-# Size-based range: the longest quad edge over-reads the opening for oblique views; with TRUE corners the
-# detector worker measured a -6 to -8 % range bias of f * 0.4 / longest_edge, corrected by SIZE_BIAS.
+# Size-based range, two estimators (``size_range`` of `gate_pose`):
+#   "edge_px"  (the published pipeline) depth = SIZE_BIAS * f * 0.4 m / longest PIXEL edge. A pinhole image stretches
+#              objects away from the optical axis by 1 / cos(off-axis angle), so with exact corners this reads a
+#              gate 50-60 deg off-axis 18 % too near (worst case -41 %; +5 % on the axis): SIZE_BIAS only fixes
+#              the mean. Kept as the default so that checkpoints trained with it behave as published.
+#   "angular"  distance = 0.4 m / (2 tan(a / 2)), a = the larger mean of the two pairs of opposite ANGULAR edges
+#              (angle between the rays of two corners). Independent of where the gate is in the image; with exact
+#              corners beyond 4 m: mean +0.7 %, rms 1.2 % (edge_px: -4.2 %, rms 10.7 %); with 0.15 px corner noise
+#              rms 2.5 % against 13.5 %. Numbers: scripts/check_size_range.py.
 SIZE_BIAS = 1.07
 PNP_NEAR, PNP_FAR = 2.5, 4.0  # m: full PnP below, size-based range beyond (DLT range std 0.14 at 2-4 m, -41 % bias at 4-8 m)
+SIZE_RANGES = ("edge_px", "angular")
 
 
-def gate_pose(corners, refine_iters: int = 2):
+def gate_pose(corners, refine_iters: int = 2, size_range: str = "edge_px"):
     """Pose of square gates from image corners (..., 4, 2) px.
 
     Returns dict (leading shape ...):
@@ -146,18 +155,29 @@ def gate_pose(corners, refine_iters: int = 2):
     convex = (cross > 0).all(-1) | (cross < 0).all(-1)
     area = 0.5 * jnp.abs((x * jnp.roll(y, -1, -1) - jnp.roll(x, -1, -1) * y).sum(-1))
     side = jnp.sqrt(area)
-    # Size-based range (robust on small quads): depth = SIZE_BIAS * f * 0.4 m / longest edge, along the ray
-    # through the intersection of the diagonals. Blended with the PnP range by w_pnp (1 below PNP_NEAR m,
-    # 0 beyond PNP_FAR m), the PnP orientation is trusted with the same weight.
-    edge = jnp.sqrt(((corners - jnp.roll(corners, -1, -2)) ** 2).sum(-1)).max(-1)
+    # Size-based range (robust on small quads), along the ray through the intersection of the diagonals (the
+    # image of the gate centre). Blended with the PnP range by w_pnp (1 below PNP_NEAR m, 0 beyond PNP_FAR m),
+    # the PnP orientation is trusted with the same weight.
+    if size_range not in SIZE_RANGES:
+        raise ValueError(f"size_range must be one of {SIZE_RANGES}, got {size_range!r}")
     p0, p1, p2, p3 = xy[..., 0, :], xy[..., 1, :], xy[..., 2, :], xy[..., 3, :]
     d1, d2 = p2 - p0, p3 - p1
     den = d1[..., 0] * d2[..., 1] - d1[..., 1] * d2[..., 0]
     s_ = ((p1 - p0)[..., 0] * d2[..., 1] - (p1 - p0)[..., 1] * d2[..., 0]) / jnp.where(jnp.abs(den) > 1e-9, den, 1e-9)
     ctr = jnp.where((jnp.abs(den) > 1e-9)[..., None], p0 + s_[..., None] * d1, xy.mean(-2))
     ray = jnp.concatenate([ctr, jnp.ones_like(ctr[..., :1])], -1)  # unit depth (camera z = 1)
-    depth_size = SIZE_BIAS * F_PX * track.GATE_OPENING / jnp.maximum(edge, 1e-3)  # f L / edge is a DEPTH
-    t_size = ray * depth_size[..., None]
+    if size_range == "edge_px":
+        edge = jnp.sqrt(((corners - jnp.roll(corners, -1, -2)) ** 2).sum(-1)).max(-1)
+        depth_size = SIZE_BIAS * F_PX * track.GATE_OPENING / jnp.maximum(edge, 1e-3)  # f L / edge is a DEPTH
+        t_size = ray * depth_size[..., None]
+    else:
+        bear = jnp.concatenate([xy, jnp.ones_like(xy[..., :1])], -1)
+        bear = bear / jnp.linalg.norm(bear, axis=-1, keepdims=True)  # unit rays of the corners (..., 4, 3)
+        chord = jnp.linalg.norm(bear - jnp.roll(bear, -1, -2), axis=-1)  # 2 sin(a / 2) per edge, stable for small a
+        ang = 2 * jnp.arcsin(jnp.clip(chord / 2, 0.0, 1.0))
+        pair = jnp.maximum(ang[..., 0] + ang[..., 2], ang[..., 1] + ang[..., 3]) / 2
+        range_size = track.GATE_OPENING / (2 * jnp.tan(jnp.maximum(pair, 1e-5) / 2))  # a DISTANCE along the ray
+        t_size = ray / jnp.linalg.norm(ray, axis=-1, keepdims=True) * range_size[..., None]
     dist_size = jnp.linalg.norm(t_size, axis=-1)
     w_pnp = jnp.clip((PNP_FAR - dist_size) / (PNP_FAR - PNP_NEAR), 0.0, 1.0)
     ok_pnp = jnp.isfinite(t).all(-1) & (t[..., 2] > 0.05)

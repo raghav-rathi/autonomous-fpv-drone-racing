@@ -125,6 +125,93 @@ class EstConfig:
     # more than geo_past_dz BELOW the drone does not count as "passed", so diving past a low gate's plane metres
     # above it does not skip that gate (gates above keep the plain test). inf = off (standard estimator, unchanged).
     geo_past_dz: float = math.inf
+    # --- v6 (each off by default = the published v5 estimator, bit for bit) --------------------------------
+    # Far-gate range estimator of `geometry.gate_pose`: "edge_px" (published; reads gates near the image edge
+    # up to 40 % too near) or "angular" (rms 1.2 % with exact corners, everywhere in the image).
+    size_range: str = "edge_px"
+    # Hypothesis anchors. Published: only detections with w_pnp > 0.3 (nearer than 3.55 m) can anchor a placement
+    # hypothesis, so with all gates in view farther than that (the first second of a long leg) there is nothing
+    # to relocalise to. > 0: any valid detection nearer than this [m] is an anchor too; anchors whose PnP
+    # orientation is weak (w_pnp < 0.7) are also tried with the mirrored yaw (a small quad fixes the size of the
+    # viewing angle but hardly its sign).
+    anchor_range: float = 0.0
+    # Relocalisation by accumulated evidence. Published: the best hypothesis must beat the belief by reloc_margin
+    # for reloc_steps frames in a row, whatever the margin. > 0: a frame adds max(1, margin - reloc_margin + 1)
+    # and the estimator relocks when the sum reaches this (10 = unchanged at margin 1, 4 frames at margin 3).
+    reloc_evidence: float = 0.0
+    # Travel direction of gates flown through. A gate looks the same from both sides, so a placement turned by
+    # 180 deg (layouts with a point symmetry, e.g. the figure-8) explains the same detections. A gate the drone
+    # has just flown through has a known direction; with pass_dir a hypothesis that puts a list gate on it the
+    # other way round does not count it as explained and loses dir_weight.
+    pass_dir: bool = False
+    dir_weight: float = 1.0
+    # Score of the current belief in the relocalisation test. Published: on its own tracked gate poses, which
+    # follow the detections whatever their labels, so a wrong labelling that still matches every detection is
+    # never questioned. True: on a rigid refit of the list to the tracked gates under their labels, with the same
+    # inlier gate as the hypotheses (a labelling that needs the list bent does not explain its own gates).
+    scur_rigid: bool = False
+    # Course-order prior on hypotheses. With two gates in view several labellings often explain both equally
+    # (any two list gates the right distance apart) and the published estimator takes the first. > 0: each
+    # detection that a hypothesis names as its next or after-next gate adds this to the score (a tie-breaker:
+    # keep it well under 1, the worth of one explained detection, and under neg_weight).
+    # Not in the v6 preset. At 0.15 with the rest of v6 it wins 19 flights of 14,336 on the six-gate tracks
+    # (detector noise model, no track by more than chance) and on the split-S it costs 30 crashes in the dive of
+    # 2,048 flights with exact corners (34 against 4).
+    order_weight: float = 0.0
+    # Fit quality as a second tie-breaker: the score loses fit_weight * (mean inlier residual / inlier gate), a
+    # number in [0, fit_weight). Separates labellings that differ only in what the list says about height: a
+    # layout that maps onto itself when turned by 180 deg except for its gate heights (the climb-and-dive
+    # stadium) is otherwise locked either way round.
+    fit_weight: float = 0.0
+    # Tilt at the start of a flight. The estimator starts level while episodes spawn tilted by up to 8.6 deg per
+    # axis, and the published filter removes the error with a gain of 0.05 per frame from the in-plane part of
+    # gate up edges only: seconds, during which a gate 5 m ahead is shown up to 0.75 m too high or too low
+    # (the next gate after the first pass). True: gates nearer than tilt_full_near m give the whole up vector
+    # (fading to in-plane only at tilt_full_far), and the first measurements are averaged in with gain 1 / k
+    # before the filter gain takes over. sig_tilt_m [rad] is the sigma of such a measurement that the Kalman
+    # filter's tilt states are told (0: they keep their wide prior and take part of the first correction back).
+    # tilt_full_frames > 0: the whole up vector is used for that many frames with a tilt measurement only (0: for
+    # the whole flight). Once the tilt is found the gyro carries it, and the detector's corners of a gate the
+    # drone is flying through at arm's length make a poor pose. On the split-S in Unreal, v6 without the limit
+    # crashed in the dive right after the high gate in 3 of 24 flights, the low gate shown in the wrong place.
+    tilt_fast: bool = False
+    tilt_full_near: float = 1.5
+    tilt_full_far: float = 2.5
+    tilt_full_frames: int = 0
+    sig_tilt_m: float = 0.03
+    # The gate shown as next should be one the camera sees: next_seen_weight is the bonus of a hypothesis whose
+    # next gate is one of this frame's detections over one whose next gate is only predicted (a tie-breaker,
+    # like order_weight).
+    next_seen_weight: float = 0.0
+    # Standoff. A policy that is shown gates it cannot make a course of holds position, and while the drone holds
+    # still the camera sees the same frame, so no rule above ever changes the belief: the 30 s hovers in front
+    # of a gate. Two beliefs do this: a next gate that is only a list prediction while the real gate in front is
+    # tracked under another label, and, with one gate in view, a labelling whose gate after next is somewhere
+    # the course does not go (one gate fits all six labels). stall_steps > 0: when the estimated speed has been
+    # under stall_speed m/s for this many frames with a good near detection in view, the estimator moves to
+    # the best hypothesis that names a next gate it has not yet tried during this standstill, provided that
+    # hypothesis scores within stall_slack of the best one and its next gate is a detected gate. The labels
+    # tried are forgotten when the drone moves again or when none is left.
+    stall_steps: int = 0
+    stall_speed: float = 0.7
+    stall_slack: float = 0.6
+    # Entry-side prior. A gate looks the same from both sides, so a placement that turns a gate round explains
+    # its corners as well as the true one: on a layout that maps onto itself when turned by 180 deg (the
+    # figure-8) the twin placement explains every gate in view. But a gate close in front of the camera is one
+    # the drone is about to fly through, seen from its entry side. > 0: each of this frame's detections nearer
+    # than entry_range m that a hypothesis explains with a gate the drone is already past costs this much (a
+    # tie-breaker above fit_weight, since the fit cannot tell the twins apart within the per-gate randomisation).
+    entry_weight: float = 0.0
+    entry_range: float = 3.0
+
+
+# Named option sets, applied on top of a checkpoint's estimator config (`--est v6` in the evaluation scripts,
+# `scripts/check_estimator_sweep.parse_variant`).
+PRESETS = {
+    "v6": dict(size_range="angular", tilt_fast=True, tilt_full_frames=20, fit_weight=0.3, next_seen_weight=0.3,
+               entry_weight=0.4, anchor_range=8.0, reloc_evidence=10.0, pass_dir=True, scur_rigid=True,
+               stall_steps=30),
+}  # fmt: skip
 
 
 @struct.dataclass
@@ -146,6 +233,11 @@ class EstState:
     rel_cnt: jax.Array  # (N,) int
     rej_cnt: jax.Array  # (N, 6) int consecutive rejected measurements of a gate
     first: jax.Array  # (N,) bool: no frame processed yet
+    gdir: jax.Array  # (N, 6) bool: the drone flew through this tracked gate, so gy is its true travel direction
+    rel_acc: jax.Array  # (N,) accumulated relocalisation evidence (reloc_evidence)
+    tcnt: jax.Array  # (N,) int frames with a tilt measurement so far (tilt_fast)
+    stall_cnt: jax.Array  # (N,) int frames in a row at a standstill with a near gate in view (stall_steps)
+    tried: jax.Array  # (N, 6) bool next-gate labels given up during the current standstill
 
 
 def est_init(n: int, cfg: "EstConfig" = None, up0=None) -> EstState:
@@ -161,7 +253,8 @@ def est_init(n: int, cfg: "EstConfig" = None, up0=None) -> EstState:
         P=jnp.broadcast_to(P0, (n, NX, NX)), gy=jnp.zeros((n, N_GATES)), gage=jnp.full((n, N_GATES), BIG_AGE, jnp.int32),
         pth=jnp.zeros(n), pt=z3, page=jnp.full(n, BIG_AGE, jnp.int32), locked=jnp.zeros(n, bool), nxt=zi,
         s_prev=jnp.zeros((n, N_GATES)), geo_cnt=zi, rel_cnt=zi, rej_cnt=jnp.zeros((n, N_GATES), jnp.int32),
-        first=jnp.ones(n, bool),
+        first=jnp.ones(n, bool), gdir=jnp.zeros((n, N_GATES), bool), rel_acc=jnp.zeros(n), tcnt=zi, stall_cnt=zi,
+        tried=jnp.zeros((n, N_GATES), bool),
     )  # fmt: skip
 
 
@@ -302,11 +395,14 @@ def _meas_cov(z, dist, q, cfg):
 # region update
 
 
-def _score(cfg, dc, dyaw, dval, anchor, th, t, list_pos, list_yaw, T, tau_a=0.5, tau_b=0.15, poses=None, wy_det=None):
+def _score(cfg, dc, dyaw, dval, anchor, th, t, list_pos, list_yaw, T, tau_a=0.5, tau_b=0.15, poses=None, wy_det=None,
+           ddir=None):  # fmt: skip
     """Score placements th (N, M), t (N, M, 3) (or explicit gate ``poses`` = (pc (N, M, 6, 3), py (N, M, 6)))
     against the detections (dc (N, K, 3) H, dyaw (N, K) mod pi, dval (N, K)); inlier gate tau_a + tau_b *
     (lever arm from ``anchor`` (N, M, 3)). A gate predicted in the camera, 1-``neg_range`` m away, facing the
     camera and not behind a nearer detection, that no detection explains, costs ``neg_weight``.
+    ``ddir`` (N, K) bool marks entries whose yaw is a known travel DIRECTION (gates flown through, not mod pi):
+    a list gate placed on such an entry the other way round does not explain it and costs ``dir_weight``.
     Returns score, inliers, hit (N, M, K, 6) nearest-gate inliers, predicted yaws (N, M, 6)."""
     pc, py = place(list_pos[:, None], list_yaw[:, None], th, t) if poses is None else poses  # (N, M, 6, 3)
     # height counts half: early in an episode the tilt (hence the height of far gates) is uncertain
@@ -317,6 +413,10 @@ def _score(cfg, dc, dyaw, dval, anchor, th, t, list_pos, list_yaw, T, tau_a=0.5,
     tau = tau_a + tau_b * lever
     nearest = D <= D.min(-1, keepdims=True)
     hit = (D < tau[..., None]) & dval[:, None, :, None] & nearest
+    if ddir is not None:
+        rev = ddir[:, None, :, None] & (jnp.abs(wrap(dyaw[:, None, :, None] - py[:, :, None])) > math.pi / 2)
+        n_rev = (hit & rev).any(-1).sum(-1)
+        hit = hit & ~rev
     inl = hit.any(-1).sum(-1)
     explained = hit.any(-2)  # (N, M, 6)
     pb = _apply_T(T[:, None, None], pc)  # body frame
@@ -330,7 +430,13 @@ def _score(cfg, dc, dyaw, dval, anchor, th, t, list_pos, list_yaw, T, tau_a=0.5,
             & (cosang > jnp.cos(ang_r)[:, None, None])).any(-1)  # fmt: skip
     expect = in_camera(pb) & (pd < cfg.neg_range) & (pd > 1.0) & facing & ~occl
     neg = (expect & ~explained).sum(-1)
-    return inl - cfg.neg_weight * neg, inl, hit, py
+    score = inl - cfg.neg_weight * neg
+    if cfg.fit_weight > 0:
+        # among placements that explain the same entries the tighter fit wins: mean inlier residual / its gate
+        score = score - cfg.fit_weight * jnp.where(hit, D / tau[..., None], 0.0).sum((-1, -2)) / jnp.maximum(inl, 1)
+    if ddir is not None:
+        score = score - cfg.dir_weight * n_rev
+    return score, inl, hit, py
 
 
 def _kabsch(w, pL, yL, pH, yH, wy, kappa, th0, prior=0.05):
@@ -378,24 +484,47 @@ def _outputs(cfg, st: EstState, list_pos, list_yaw):
     return jnp.where(own[..., None], _gate_xyz(st.x), pc), jnp.where(own, st.gy, py), own
 
 
-def _hypotheses(cfg, dc, dyaw, dval, list_pos, list_yaw, T, anchor_ok, wpnp, ext=None, start_idx=None):
-    """Best placement hypothesis: (th (N,), t (N, 3), score (N,), inliers (N,)). Each hypothesis (anchor
+def _exit_side(cfg, hit_d, sd, dc, dval):
+    """Detections (N, M, K) nearer than entry_range that a placement explains with a gate the drone is already
+    past: hit_d (N, M, K, 6) inliers of this frame's detections, sd (N, M, 6) signed distances of the drone
+    along the placed gates' travel directions."""
+    near = dval & (jnp.linalg.norm(dc, axis=-1) < cfg.entry_range)
+    return (hit_d & (sd > 0.0)[:, :, None, :]).any(-1) & near[:, None, :]
+
+
+def _hypotheses(cfg, dc, dyaw, dval, list_pos, list_yaw, T, anchor_ok, wpnp, ext=None, start_idx=None, alt_ok=None,
+                avoid=None):  # fmt: skip
+    """Best placement hypothesis: (th (N,), t (N, 3), score (N,), inliers (N,), alternative). Each hypothesis (anchor
     detection k = list gate j, travel direction f) is scored loosely, refitted (Kabsch) to its inliers and
     rescored with a tight gate: the true identity explains every visible gate within the per-gate
-    randomisation, a wrong one rarely does. ``ext`` = (centres (N, E, 3), yaws (N, E), valid (N, E)):
-    remembered gates (filter tracks not seen in this frame) that are scored like detections, so gates
-    seen a moment ago (e.g. the one just passed) add evidence; anchors are this frame's detections only."""
+    randomisation, a wrong one rarely does. ``ext`` = (centres (N, E, 3), yaws (N, E), valid (N, E)[, directed
+    (N, E)]): remembered gates (filter tracks not seen in this frame) that are scored like detections, so gates
+    seen a moment ago (e.g. the one just passed) add evidence; anchors are this frame's detections only.
+    ``alt_ok`` (N, K) bool (None = off, the published set of K * 6 * 2 hypotheses): anchors that are tried a
+    second time with their yaw mirrored about the line of sight (K * 2 * 6 * 2 hypotheses).
+    ``avoid`` (N, 6) bool (None: no alternative, the last result is None): next-gate labels that the alternative
+    must not name; the alternative (th, t, score) is the best hypothesis whose next gate is a detected gate with
+    another label (score -1e3 if there is none)."""
     n, kk = dval.shape
-    th_h = wrap(dyaw[:, :, None, None] + math.pi * jnp.arange(2)[None, None, None] - list_yaw[:, None, :, None])
-    th_h = th_h.reshape(n, -1)  # (N, K*6*2), order k, j, f
-    lp = jnp.broadcast_to(list_pos[:, None, :, None, :], (n, kk, N_GATES, 2, 3)).reshape(n, -1, 3)
-    anchor = jnp.broadcast_to(dc[:, :, None, None, :], (n, kk, N_GATES, 2, 3)).reshape(n, -1, 3)
+    seeds, sval = dyaw[:, :, None], (dval & anchor_ok)[:, :, None]  # (N, K, S) anchor yaws and their validity
+    if alt_ok is not None:
+        mirror = wrap(2 * jnp.arctan2(dc[..., 1], dc[..., 0]) - dyaw)
+        seeds = jnp.stack([dyaw, mirror], -1)
+        sval = jnp.stack([dval & anchor_ok, dval & anchor_ok & alt_ok], -1)
+    shp = (n, kk, seeds.shape[-1], N_GATES, 2)
+    th_h = wrap(seeds[..., None, None] + math.pi * jnp.arange(2) - list_yaw[:, None, None, :, None])
+    th_h = th_h.reshape(n, -1)  # (N, K*S*6*2), order k, seed, j, f
+    lp = jnp.broadcast_to(list_pos[:, None, None, :, None, :], (*shp, 3)).reshape(n, -1, 3)
+    anchor = jnp.broadcast_to(dc[:, :, None, None, None, :], (*shp, 3)).reshape(n, -1, 3)
     t_h = anchor - rotz(lp, th_h)
+    ddir = None
     if ext is not None:
         dc_s = jnp.concatenate([dc, ext[0]], 1)
         dyaw_s = jnp.concatenate([dyaw, ext[1]], 1)
         dval_s = jnp.concatenate([dval, ext[2]], 1)
         wy_s = jnp.concatenate([wpnp, 0.5 * ext[2]], 1)
+        if len(ext) > 3:
+            ddir = jnp.concatenate([jnp.zeros_like(dval), ext[3]], 1)
     else:
         dc_s, dyaw_s, dval_s, wy_s = dc, dyaw, dval, wpnp
     ks = dval_s.shape[1]
@@ -408,27 +537,55 @@ def _hypotheses(cfg, dc, dyaw, dval, list_pos, list_yaw, T, anchor_ok, wpnp, ext
     wy = jnp.broadcast_to(wy_s[:, None, :, None], (n, m, ks, N_GATES)).reshape(n, m, -1)
     th_r, t_r = th_h, t_h
     for tau_b in (0.35, 0.2):
-        _, _, hit, py = _score(cfg, dc_s, dyaw_s, dval_s, anchor, th_r, t_r, list_pos, list_yaw, T, 0.5, tau_b, wy_det=wy_s)
+        _, _, hit, py = _score(cfg, dc_s, dyaw_s, dval_s, anchor, th_r, t_r, list_pos, list_yaw, T, 0.5, tau_b,
+                               wy_det=wy_s, ddir=ddir)  # fmt: skip
         w = hit.astype(jnp.float32).reshape(n, m, -1)
         yH = _resolve(dyaw_s[:, None, :, None], py[:, :, None, :]).reshape(n, m, -1)
         th_r, t_r = _kabsch(w, pL, yL, pH, yH, wy, cfg.kappa_yaw, th_h)
     # tight gate after the refit: per-gate randomisation (+-0.3 m, +-0.2 rad) still leaves ~0.1 rad of yaw
-    s_h, inl, _, _ = _score(cfg, dc_s, dyaw_s, dval_s, anchor, th_r, t_r, list_pos, list_yaw, T, 0.6, 0.12, wy_det=wy_s)
-    hval = jnp.broadcast_to((dval & anchor_ok)[:, :, None, None], (n, kk, N_GATES, 2)).reshape(n, -1)
-    bonus = jnp.broadcast_to((jnp.arange(2) == 0)[None, None, None], (n, kk, N_GATES, 2)).reshape(n, -1)
+    s_h, inl, hit, _ = _score(cfg, dc_s, dyaw_s, dval_s, anchor, th_r, t_r, list_pos, list_yaw, T, 0.6, 0.12,
+                              wy_det=wy_s, ddir=ddir)  # fmt: skip
+    hval = jnp.broadcast_to(sval[..., None, None], shp).reshape(n, -1)
+    bonus = jnp.broadcast_to(jnp.arange(2) == 0, shp).reshape(n, -1)
     s_h = s_h + 0.2 * bonus
+    if cfg.order_weight > 0 or cfg.next_seen_weight > 0:
+        # course-order priors: the gates in view are most often the next one and the one after it (the course
+        # keeps the next gate in the camera). Among placements that explain the same detections, one that names
+        # them next / after next is preferred over one that names them, say, next and fourth (order_weight), and
+        # one whose next gate is a detected gate over one whose next gate is only predicted (next_seen_weight)
+        pc_o, py_o = place(list_pos[:, None], list_yaw[:, None], th_r, t_r)
+        n_o, _ = _geo_next(cfg, pc_o, py_o, T)  # (N, M)
+        hit_d = hit[:, :, :kk]  # this frame's detections (N, M, K, 6)
+        off = (jnp.argmax(hit_d, -1) - n_o[..., None]) % N_GATES
+        s_h = s_h + cfg.order_weight * (hit_d.any(-1) & (off <= 1)).sum(-1)
+        s_h = s_h + cfg.next_seen_weight * (hit_d.any(-1) & (off == 0)).any(-1)
+    if cfg.entry_weight > 0:
+        # entry-side prior: a gate close in front of the camera is one the drone is about to fly through, so it
+        # is seen from its entry side. A placement that turns such a gate round explains the same corners (a gate
+        # looks the same from both sides): the half-turn twin of a layout that maps onto itself.
+        pc_e, py_e = place(list_pos[:, None], list_yaw[:, None], th_r, t_r)
+        s_h = s_h - cfg.entry_weight * _exit_side(cfg, hit[:, :, :kk], signed_dist(pc_e, py_e), dc, dval).sum(-1)
     if start_idx is not None:
         # known start (race start box): hypotheses whose approach rule names the announced first gate win
         pc_h, py_h = place(list_pos[:, None], list_yaw[:, None], th_r, t_r)
         n_h, _ = _geo_next(cfg, pc_h, py_h, T)
         s_h = s_h + jnp.where(start_idx[:, None] >= 0, 5.0 * (n_h == start_idx[:, None]), 0.0)
     s_h = jnp.where(hval, s_h, -1e3)
-    hb = jnp.argmax(s_h, axis=1)
 
-    def take(a):
-        return jnp.take_along_axis(a, hb.reshape(n, 1, *[1] * (a.ndim - 2)), 1)[:, 0]
+    def best(s):
+        hb = jnp.argmax(s, axis=1)
+        return lambda a: jnp.take_along_axis(a, hb.reshape(n, 1, *[1] * (a.ndim - 2)), 1)[:, 0]
 
-    return take(th_r), take(t_r), take(s_h), take(inl)
+    alt = None
+    if avoid is not None:
+        pc_a, py_a = place(list_pos[:, None], list_yaw[:, None], th_r, t_r)
+        n_a, _ = _geo_next(cfg, pc_a, py_a, T)  # (N, M) the gate each hypothesis would show as next
+        seen = (hit[:, :, :kk] & (jnp.arange(N_GATES) == n_a[..., None, None])).any((-1, -2))
+        s_a = jnp.where(seen & ~jnp.take_along_axis(avoid, n_a, 1), s_h, -1e3)
+        take_a = best(s_a)
+        alt = (take_a(th_r), take_a(t_r), take_a(s_a))
+    take = best(s_h)
+    return take(th_r), take(t_r), take(s_h), take(inl), alt
 
 
 def _apply_lock(cfg, st: EstState, mask, th, t, list_pos, list_yaw, T):
@@ -441,7 +598,8 @@ def _apply_lock(cfg, st: EstState, mask, th, t, list_pos, list_yaw, T):
         pt=jnp.where(mask[:, None], t, st.pt), page=jnp.where(mask, 0, st.page),
         gage=jnp.where(mask[:, None], BIG_AGE, st.gage), locked=st.locked | mask, rel_cnt=jnp.where(mask, 0, st.rel_cnt),
         nxt=jnp.where(mask, n_geo, st.nxt), s_prev=jnp.where(mask[:, None], signed_dist(pc, py), st.s_prev),
-        geo_cnt=jnp.where(mask, 0, st.geo_cnt),
+        geo_cnt=jnp.where(mask, 0, st.geo_cnt), gdir=st.gdir & ~mask[:, None], rel_acc=jnp.where(mask, 0.0, st.rel_acc),
+        stall_cnt=jnp.where(mask, 0, st.stall_cnt),
     )  # fmt: skip
 
 
@@ -500,7 +658,7 @@ def _est_update(st: EstState, corners, conf, gyro, acc, list_pos, list_yaw, dt, 
     pt = rotz(st.pt - disp, -dpsi)
     pth = st.pth - dpsi
     # 3. detections
-    det = geometry.gate_pose(corners, cfg.refine_iters)
+    det = geometry.gate_pose(corners, cfg.refine_iters, cfg.size_range)
     q = det["quality"] * (conf > cfg.conf_min)
     dval = q > cfg.q_min
     ddist = det["dist"]
@@ -510,14 +668,36 @@ def _est_update(st: EstState, corners, conf, gyro, acc, list_pos, list_yaw, dt, 
     up_m = jnp.take_along_axis(cand, best[..., None, None], -2)[..., 0, :]
     nb = det["normal"]
     delta = up_m - up_p[:, None]
-    delta = delta - (delta * nb).sum(-1, keepdims=True) * nb
+    out_of_plane = (delta * nb).sum(-1, keepdims=True) * nb
+    if cfg.tilt_fast:
+        # 4 corners of a gate nearer than tilt_full_near fix its whole up vector; the out-of-plane part (the
+        # badly conditioned one at range) is faded out to tilt_full_far
+        w_n = jnp.clip((cfg.tilt_full_far - ddist) / (cfg.tilt_full_far - cfg.tilt_full_near), 0.0, 1.0)
+        if cfg.tilt_full_frames > 0:
+            w_n = w_n * (st.tcnt < cfg.tilt_full_frames)[:, None]
+        delta = delta - (1.0 - w_n)[..., None] * out_of_plane
+    else:
+        delta = delta - out_of_plane
     wpnp = det["w_pnp"]
     wt = q * dval * (ddist < cfg.tilt_range) * wpnp
     wsum = wt.sum(1)
     dm = (wt[..., None] * delta).sum(1) / jnp.maximum(wsum, 1e-9)[:, None]
     um_full = (wt[..., None] * up_m).sum(1) / jnp.maximum(wsum, 1e-9)[:, None]
     has_t = wsum > 0
-    up = up_p + cfg.kp_tilt * jnp.minimum(wsum, 1.0)[:, None] * dm
+    if cfg.tilt_fast:
+        # the first measurements set the tilt outright (gain 1, 1/2, 1/3, ...), then the filter gain takes over
+        gain = jnp.maximum(cfg.kp_tilt, 1.0 / (1.0 + st.tcnt)) * jnp.minimum(wsum, 1.0)
+        up = up_p + gain[:, None] * dm
+        st = st.replace(tcnt=st.tcnt + has_t)
+        if cfg.sig_tilt_m > 0:
+            # the filter's own tilt states have to know that the tilt was just measured: with their wide prior
+            # they read the change of attitude between two frames as gate motion and take part of it back
+            g = jnp.where(has_t, gain, 0.0)
+            keep = jnp.ones((n, NX)).at[:, TL].set((1.0 - g)[:, None])
+            P = P * keep[:, :, None] * keep[:, None, :]
+            P = P.at[:, TL, TL].add(((g * cfg.sig_tilt_m) ** 2)[:, None, None] * jnp.eye(2))
+    else:
+        up = up_p + cfg.kp_tilt * jnp.minimum(wsum, 1.0)[:, None] * dm
     up = up / jnp.linalg.norm(up, axis=-1, keepdims=True)
     um = up_p + dm
     um = um / jnp.linalg.norm(um, axis=-1, keepdims=True)
@@ -531,10 +711,16 @@ def _est_update(st: EstState, corners, conf, gyro, acc, list_pos, list_yaw, dt, 
 
     # 4. first lock (before association, so the first frame already has an estimate)
     # remembered gates not seen in the last frame join the scoring as extra evidence
-    ext = (_gate_xyz(st.x), st.gy, (st.gage < cfg.mem_steps) & (st.gage >= 1) & st.locked[:, None])
+    ext_valid = (st.gage < cfg.mem_steps) & (st.gage >= 1) & st.locked[:, None]
+    ext = (_gate_xyz(st.x), st.gy, ext_valid) + ((st.gdir & ext_valid,) if cfg.pass_dir else ())
     s_idx = None if start_idx is None else jnp.where(st.locked, -1, start_idx)
-    th_b, t_b, s_best, inl_best = _hypotheses(cfg, dc, dyaw, dval, list_pos, list_yaw, T, wpnp > 0.3, wpnp,
-                                              ext=ext, start_idx=s_idx)  # fmt: skip
+    anchor_ok, alt_ok = wpnp > 0.3, None
+    if cfg.anchor_range > 0:
+        anchor_ok, alt_ok = anchor_ok | (ddist < cfg.anchor_range), wpnp < 0.7
+    # at a standstill the estimator moves on to a labelling it has not tried: labels the alternative must not name
+    avoid = (st.tried | (jnp.arange(N_GATES) == st.nxt[:, None])) if cfg.stall_steps > 0 else None
+    th_b, t_b, s_best, inl_best, alt = _hypotheses(cfg, dc, dyaw, dval, list_pos, list_yaw, T, anchor_ok, wpnp,
+                                                   ext=ext, start_idx=s_idx, alt_ok=alt_ok, avoid=avoid)  # fmt: skip
     lock_now = ~st.locked & (s_best >= 0.9)
     st = _apply_lock(cfg, st, lock_now, th_b, t_b, list_pos, list_yaw, T)
 
@@ -634,23 +820,64 @@ def _est_update(st: EstState, corners, conf, gyro, acc, list_pos, list_yaw, dt, 
     stale = (gage == cfg.mem_steps)
     pc_place, _ = place(list_pos, list_yaw, pth, pt)
     x, P = _reset_gates(x, P, stale, pc_place, jnp.broadcast_to(jnp.eye(3), pc_place.shape + (3,)))
-    st = st.replace(up=up_f, x=x, P=P, gy=gy, gage=gage, pth=pth, pt=pt, page=page, rej_cnt=rej_cnt)
+    # a track that is re-initialised or dropped no longer belongs to the gate the drone flew through
+    gdir = st.gdir & ~(init | reinit | stale)
+    st = st.replace(up=up_f, x=x, P=P, gy=gy, gage=gage, pth=pth, pt=pt, page=page, rej_cnt=rej_cnt, gdir=gdir)
 
     # 7. relocalisation (after the update; the jump takes effect for this frame's outputs)
     near_good = (dval & (ddist < cfg.neg_range) & (q > 0.2)).any(1)
     n_matched = mg.sum(1)
-    # current belief scored like a hypothesis, on its own gate poses (filter gates where tracked)
-    Pc0, Py0, _ = _outputs(cfg, st, list_pos, list_yaw)
-    s_cur, _, _, _ = _score(cfg, jnp.concatenate([dc, ext[0]], 1), jnp.concatenate([dyaw, ext[1]], 1),
-                            jnp.concatenate([dval, ext[2]], 1), jnp.zeros((n, 1, 3)), None, None, list_pos, list_yaw,
-                            T, 0.6, 0.12, poses=(Pc0[:, None], Py0[:, None]),
-                            wy_det=jnp.concatenate([wpnp, 0.5 * ext[2]], 1))  # fmt: skip
+    # current belief scored like a hypothesis: on its own gate poses (filter gates where tracked), or with
+    # scur_rigid on the list refitted rigidly to its tracked gates (lever arms from the nearest tracked gate)
+    Pc0, Py0, own0 = _outputs(cfg, st, list_pos, list_yaw)
+    anchor0 = jnp.zeros((n, 1, 3))
+    if cfg.scur_rigid:
+        w0 = own0.astype(jnp.float32)
+        th_c, t_c = _kabsch(w0, list_pos, list_yaw, Pc0, Py0, 0.5 * w0, cfg.kappa_yaw, st.pth)
+        has0 = w0.sum(1) > 0
+        near0 = jnp.argmin(jnp.where(own0, jnp.linalg.norm(Pc0, axis=-1), 1e9), axis=1)
+        anchor0 = jnp.where(has0[:, None, None], jnp.take_along_axis(Pc0, near0[:, None, None], 1), anchor0)
+        Pc0, Py0 = place(list_pos, list_yaw, jnp.where(has0, th_c, st.pth), jnp.where(has0[:, None], t_c, st.pt))
+    s_cur, _, hit0, _ = _score(cfg, jnp.concatenate([dc, ext[0]], 1), jnp.concatenate([dyaw, ext[1]], 1),
+                               jnp.concatenate([dval, ext[2]], 1), anchor0, None, None, list_pos, list_yaw,
+                               T, 0.6, 0.12, poses=(Pc0[:, None], Py0[:, None]),
+                               wy_det=jnp.concatenate([wpnp, 0.5 * ext[2]], 1),
+                               ddir=jnp.concatenate([jnp.zeros_like(dval), ext[3]], 1) if len(ext) > 3 else None)  # fmt: skip
     s_cur = s_cur[:, 0]
+    if cfg.order_weight > 0 or cfg.next_seen_weight > 0:
+        # the belief earns the course-order terms its rivals earn in _hypotheses, so that they cancel against a
+        # rival with the same labelling and only a difference in what is explained can unseat the belief
+        hit_d = hit0[:, 0, : dc.shape[1]]  # this frame's detections (N, K, 6)
+        off = (jnp.argmax(hit_d, -1) - st.nxt[:, None]) % N_GATES
+        s_cur = (s_cur + cfg.order_weight * (hit_d.any(-1) & (off <= 1)).sum(-1)
+                 + cfg.next_seen_weight * (hit_d.any(-1) & (off == 0)).any(-1))  # fmt: skip
+    if cfg.entry_weight > 0:  # and the entry-side term, for the same reason
+        s_cur = s_cur - cfg.entry_weight * _exit_side(cfg, hit0[:, :, : dc.shape[1]], signed_dist(Pc0, Py0)[:, None], dc,
+                                                      dval).sum(-1)[:, 0]  # fmt: skip
     bad = st.locked & ~lock_now & ((near_good & (n_matched == 0)) | (s_best >= s_cur + cfg.reloc_margin))
     rel_cnt = jnp.where(bad, st.rel_cnt + 1, 0)
     relock = (rel_cnt >= cfg.reloc_steps) & (s_best >= 0.9)
-    st = st.replace(rel_cnt=rel_cnt)
+    rel_acc = st.rel_acc
+    if cfg.reloc_evidence > 0:
+        # a hypothesis that explains several more gates than the belief need not wait reloc_steps frames
+        rel_acc = jnp.where(bad, st.rel_acc + jnp.maximum(s_best - s_cur - cfg.reloc_margin + 1.0, 1.0), 0.0)
+        relock = relock | ((rel_acc >= cfg.reloc_evidence) & (rel_cnt >= 2) & (s_best >= 0.9))
+    stall_cnt, tried, move_on = st.stall_cnt, st.tried, jnp.zeros(n, bool)
+    if cfg.stall_steps > 0:
+        # holding still in front of a gate: nothing will change by itself (the policy waits for a course it can
+        # fly, the estimator for a new view), so offer the best labelling not yet tried during this standstill
+        slow = jnp.linalg.norm(st.x[:, :3], axis=-1) < cfg.stall_speed
+        stall_cnt = jnp.where(st.locked & ~lock_now & near_good & slow, st.stall_cnt + 1, 0)
+        fire = stall_cnt >= cfg.stall_steps
+        move_on = fire & ~relock & (alt[2] >= jnp.maximum(0.9, s_best - cfg.stall_slack))
+        # the label given up joins the tried ones; they are forgotten when none is left or the drone moves again
+        tried = jnp.where(fire[:, None], avoid, tried) & ~(fire & ~move_on)[:, None] & slow[:, None]
+        stall_cnt = jnp.where(fire, 0, stall_cnt)
+    st = st.replace(rel_cnt=rel_cnt, rel_acc=rel_acc, stall_cnt=stall_cnt, tried=tried)
     st = _apply_lock(cfg, st, relock, th_b, t_b, list_pos, list_yaw, T)
+    if cfg.stall_steps > 0:
+        st = _apply_lock(cfg, st, move_on, alt[0], alt[1], list_pos, list_yaw, T)
+        relock = relock | move_on
 
     # 8. next gate
     Pc, Py, own = _outputs(cfg, st, list_pos, list_yaw)
@@ -673,9 +900,11 @@ def _est_update(st: EstState, corners, conf, gyro, acc, list_pos, list_yaw, dt, 
     jump = geo_cnt >= cfg.geo_steps
     nxt = jnp.where(jump, n_geo, nxt)
     geo_cnt = jnp.where(jump, 0, geo_cnt)
-    st = st.replace(nxt=nxt, s_prev=s_all, geo_cnt=geo_cnt, first=jnp.zeros_like(first))
+    # the drone crossed gate j's plane along gy[j]: from now on that is a direction, not an axis
+    gdir = (st.gdir | thru) if cfg.pass_dir else st.gdir
+    st = st.replace(nxt=nxt, s_prev=s_all, geo_cnt=geo_cnt, first=jnp.zeros_like(first), gdir=gdir)
     info = dict(det=det, q=q, valid=dval, matched=matched, passed=passed, relock=relock, lock=lock_now,
-                n_geo=n_geo, geo_jump=jump, s_best=s_best)  # fmt: skip
+                n_geo=n_geo, geo_jump=jump, s_best=s_best, s_cur=s_cur)  # fmt: skip
     return st, info
 
 
