@@ -1,0 +1,6 @@
+.venv-test/
+
+# The repository root ignores results/, data/ and *.mp4. Here they are the record the two reports are built from.
+!/results/
+!/report/data/
+!*.mp4

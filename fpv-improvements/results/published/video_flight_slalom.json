@@ -1,0 +1,112 @@
+{
+ "pipeline": {
+  "detector": "runs/percep/stage6/det_ft/B_all/ckpt_best.pkl",
+  "thr": 0.3,
+  "policy": "runs/percep/policy/train/est_rand_v5/ckpt_latest.pkl",
+  "first_gate": "unknown first gate"
+ },
+ "teacher": "runs/teacher/rt_G_D_noise3/ckpt_latest.pkl",
+ "scenario": "slalom",
+ "fb_seed": 900002,
+ "fb_slots": 1,
+ "slot": 0,
+ "steps": 1500,
+ "seconds": 30.0,
+ "gates": 26,
+ "outcome": "time_limit",
+ "laps": 4,
+ "record": "runs/percep/stage6/videos/slalom/flight.npz",
+ "video": {
+  "render_s": {
+   "fpv": 89.5,
+   "chase+overview": 173.9
+  },
+  "cameras": {
+   "chase": {
+    "frames_with_no_clear_height": 0.0,
+    "occluded_frac": 0.0,
+    "min_gate_frame_distance_m": 0.049,
+    "height_m_p10_median_p90": [
+     0.063,
+     0.137,
+     0.3
+    ],
+    "distance_to_drone_m_min_median_max": [
+     0.581,
+     0.898,
+     1.042
+    ],
+    "max_camera_yaw_rate_deg_s": 189.2
+   },
+   "overview": {
+    "pos": [
+     5.849,
+     5.987,
+     7.683
+    ],
+    "quat_xyzw": [
+     0.4532,
+     0.2113,
+     -0.7849,
+     0.366
+    ]
+   }
+  },
+  "renderers": {
+   "fpv": {
+    "slots": 1,
+    "startup_s": 10.7,
+    "failed_launches": []
+   },
+   "third_person": {
+    "slots": 1,
+    "startup_s": 10.2,
+    "failed_launches": []
+   }
+  },
+  "sheet": {
+   "path": "runs/percep/stage6/videos/slalom/sheet.jpg",
+   "steps": [
+    25,
+    159,
+    293,
+    427,
+    561,
+    695,
+    829,
+    963,
+    1097,
+    1231,
+    1365,
+    1499
+   ],
+   "bytes": 232911
+  },
+  "chase_drone_centre_in_image_frac": 0.984,
+  "steps": 1500,
+  "seconds": 30.0,
+  "gates": 26,
+  "name": "slalom: perception pipeline (detector + estimator + policy)",
+  "videos": {
+   "fpv": "runs/percep/stage6/videos/slalom/flight_fpv.mp4",
+   "chase": "runs/percep/stage6/videos/slalom/flight_chase.mp4",
+   "overview": "runs/percep/stage6/videos/slalom/flight_overview.mp4",
+   "combined": "runs/percep/stage6/videos/slalom/flight_combined.mp4"
+  },
+  "layout": "grid",
+  "record": "runs/percep/stage6/videos/slalom/flight.npz",
+  "drone_scale": 2.0,
+  "render_size": [
+   640,
+   360
+  ]
+ },
+ "pick": "first",
+ "highlight_target": false,
+ "pipeline_frames_with_green_gate": 0.0,
+ "teacher_gates_same_spawn": 29,
+ "next_gate_detected_when_visible": 0.9964438122332859,
+ "all_slots_gates": [
+  26
+ ]
+}

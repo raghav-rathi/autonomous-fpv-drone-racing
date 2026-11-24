@@ -1,0 +1,96 @@
+{
+ "base": [
+  {
+   "flight": 13,
+   "outcome": "bounds",
+   "seconds": 3.7,
+   "gates": 3,
+   "target": "G6",
+   "s_since_pass": 0.9,
+   "pose_wrong_last_half_s": 1.0,
+   "wrong_index_last_half_s": 1.0,
+   "next_age_end": 10000
+  }
+ ],
+ "v6": [
+  {
+   "flight": 10,
+   "outcome": "gate",
+   "seconds": 15.8,
+   "gates": 18,
+   "target": "G6",
+   "s_since_pass": 1.74,
+   "pose_wrong_last_half_s": 0.6,
+   "wrong_index_last_half_s": 1.0,
+   "next_age_end": 0
+  },
+  {
+   "flight": 17,
+   "outcome": "ground",
+   "seconds": 2.6,
+   "gates": 1,
+   "target": "G2",
+   "s_since_pass": 1.28,
+   "pose_wrong_last_half_s": 0.8,
+   "wrong_index_last_half_s": 0.0,
+   "next_age_end": 0
+  },
+  {
+   "flight": 19,
+   "outcome": "ground",
+   "seconds": 21.46,
+   "gates": 27,
+   "target": "G2",
+   "s_since_pass": 1.16,
+   "pose_wrong_last_half_s": 1.0,
+   "wrong_index_last_half_s": 0.0,
+   "next_age_end": 40
+  },
+  {
+   "flight": 20,
+   "outcome": "ground",
+   "seconds": 2.24,
+   "gates": 1,
+   "target": "G2",
+   "s_since_pass": 1.14,
+   "pose_wrong_last_half_s": 1.0,
+   "wrong_index_last_half_s": 0.0,
+   "next_age_end": 47
+  }
+ ],
+ "v6b": [
+  {
+   "flight": 4,
+   "outcome": "ground",
+   "seconds": 21.52,
+   "gates": 26,
+   "target": "G2",
+   "s_since_pass": 1.74,
+   "pose_wrong_last_half_s": 1.0,
+   "wrong_index_last_half_s": 0.0,
+   "next_age_end": 50
+  },
+  {
+   "flight": 13,
+   "outcome": "ground",
+   "seconds": 17.86,
+   "gates": 23,
+   "target": "G2",
+   "s_since_pass": 1.12,
+   "pose_wrong_last_half_s": 1.0,
+   "wrong_index_last_half_s": 0.0,
+   "next_age_end": 42
+  },
+  {
+   "flight": 20,
+   "outcome": "ground",
+   "seconds": 2.24,
+   "gates": 1,
+   "target": "G2",
+   "s_since_pass": 1.14,
+   "pose_wrong_last_half_s": 0.96,
+   "wrong_index_last_half_s": 0.0,
+   "next_age_end": 10000
+  }
+ ]
+}

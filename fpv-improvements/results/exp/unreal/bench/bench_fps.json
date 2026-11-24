@@ -1,0 +1,53 @@
+[
+ {
+  "gpus": [
+   0
+  ],
+  "instances_per_gpu": 4,
+  "slots": 4,
+  "look": "stock",
+  "startup_s": 10.9,
+  "render_frames_per_s": 58.73,
+  "render_frames_per_s_per_gpu": 58.73,
+  "traj_frames_per_s": 173.56,
+  "traj_frames_per_s_per_gpu": 173.56,
+  "closed_loop_steps_per_s_per_flight": 14.68,
+  "nvidia_smi_s": 0.03,
+  "restarts": 0,
+  "cpus": 32
+ },
+ {
+  "gpus": [
+   0
+  ],
+  "instances_per_gpu": 6,
+  "slots": 6,
+  "look": "stock",
+  "startup_s": 12.9,
+  "render_frames_per_s": 45.34,
+  "render_frames_per_s_per_gpu": 45.34,
+  "traj_frames_per_s": 156.97,
+  "traj_frames_per_s_per_gpu": 156.97,
+  "closed_loop_steps_per_s_per_flight": 7.56,
+  "nvidia_smi_s": 0.03,
+  "restarts": 0,
+  "cpus": 32
+ },
+ {
+  "gpus": [
+   0
+  ],
+  "instances_per_gpu": 8,
+  "slots": 8,
+  "look": "stock",
+  "startup_s": 14.4,
+  "render_frames_per_s": 34.47,
+  "render_frames_per_s_per_gpu": 34.47,
+  "traj_frames_per_s": 127.23,
+  "traj_frames_per_s_per_gpu": 127.23,
+  "closed_loop_steps_per_s_per_flight": 4.31,
+  "nvidia_smi_s": 0.03,
+  "restarts": 0,
+  "cpus": 32
+ }
+]

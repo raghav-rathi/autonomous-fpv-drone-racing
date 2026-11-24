@@ -1,0 +1,31 @@
+{
+ "block": "slalom",
+ "flight": 0,
+ "seconds": 14.0,
+ "fps": 25,
+ "size": [
+  770,
+  434
+ ],
+ "bytes": 837173,
+ "runs": [
+  {
+   "name": "published estimator",
+   "folder": "runs/exp/unreal/base",
+   "crashed": false,
+   "flight_seconds": 30.0,
+   "gates_30s": 0,
+   "gates_shown": 0,
+   "mean_speed_shown": 0.2966499328613281
+  },
+  {
+   "name": "v6 estimator",
+   "folder": "runs/exp/unreal/v6",
+   "crashed": false,
+   "flight_seconds": 30.0,
+   "gates_30s": 26,
+   "gates_shown": 12,
+   "mean_speed_shown": 3.634653329849243
+  }
+ ]
+}

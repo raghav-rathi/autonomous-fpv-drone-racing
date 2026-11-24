@@ -1,0 +1,209 @@
+# Work log: fpv-racing on the GPU server
+
+Working notes for the report. Times are server time (EST), 2026-11-22 unless dated.
+
+## Server
+
+- `ssh $FPV_HOST`, work folder `$FPVW` (env.sh, bin/, venv/, src/fpv-racing, hf/, runs/, logs/).
+- Local helpers: `fpv-improvements/server/` (job, jobwait, queue_stage5.sh, airsim_smoke.py, debug_first_lock.py) synced to `$FPVW/bin`.
+- Hardware: Threadripper PRO 5955WX (32 threads), 125 GB RAM, 2x RTX 4090. Python 3.12.16 via uv, jax 0.12.1 (cuda12), flax 0.12.12, optax 0.2.9, crazyflow 0.4.0, mujoco 4.0.1.
+- Unreal: Project AirSim Blocks 1.0.1 under `$FPVW/airsim`; smoke test rendered the circuit, 1 instance, 9.6 s start, 25.9 frames/s closed loop.
+- 16:27:56 GPU 1 (PCI 42:00) Xid 79 "fallen off the bus" while both GPUs ran my jobs. Same Xid on the same card on Oct 26 (x2), Oct 27, Nov 5. cuInit returned 999 on both cards afterwards.
+- My two queued jobs fell back to CPU and held ~25 cores for 28 min before I killed them.
+- 18:56 `sudo systemctl reboot` (approved by the owner). The machine did not come back: ping answers, every TCP port closed. Needs a power cycle. Owner: "it will be back tomorrow", no report until then.
+- Rules from the owner: GPU 0 only, one heavy job at a time, stay off GPU 1 even after a reboot.
+- `logs/pre_reboot_state.txt` on the server lists the hand-started servers that will not restart by themselves.
+
+## Reproduced before the fault (all on the server)
+
+- Circuit teacher (`runs/repro/teacher_circuit/eval.json`, seed 1000): 100 % three laps of 4,096, lap 4.60 s, 4.19 m/s, recovery 0.8962 (published 0.8965), stick noise 0.2 -> 0.040 crashes per flight-minute (README: 0.04).
+- Random-track teacher (`runs/repro/teacher_random`, seed 7000, --records): ran to the end, numbers not yet compared.
+- Perception pipeline, stage 4 (noise model, 2,048 flights per block, seed 7000 / 7020), published policy + estimator:
+
+  | block | perfect | x1 | x1 crash |
+  |---|---|---|---|
+  | random | 95.75 | 92.48 | 5.9 |
+  | circuit | 99.2 | 98.2 | 1.7 |
+  | clockwise | 99.6 | 98.0 | 2.1 |
+  | figure8 | 89.9 | 80.1 | 19.6 |
+  | slalom | 90.3 | 79.3 | 13.5 |
+  | climb_dive | 92.0 | 85.3 | 15.4 |
+  | sprint_hairpin | 97.6 | 91.9 | 6.0 |
+
+  x2 random 83.2, x4 32.9, drop 66.2. Files pulled to `fpv-improvements/results/stage4_base/`.
+- Stage 5 smoke (real detector on rendered frames), random 0:256: 91.8 % three laps, 5.5 % crash, lap 6.14 s (README: 93.8 %, 4.6 %, 6.14 s on 2,048).
+- Stage 5 memory: 2,048 flights need 58 GB, 512 need 24.6 GB, 256 fit a 4090.
+
+## Diagnosis (stage-4 traces, `scripts/diag_belief.py`)
+
+- Crashes with the next gate shown in the wrong place in the 0.5 s before: figure8 192 of 206 (perfect) and 392 of 415 (x1), slalom 57 of 71 and 212 of 253, climb_dive 180 of 188 and 273 of 291. That is 80 to 96 %.
+- figure8 perfect: 212 failures of 2,048; 93 % had a wrong list index at step 0 (33 % of all flights). Index right at start: 1.0 % fail. Shift 5: 559 flights, 22 % fail. Shift 2: 64 flights, 78 % fail.
+- Failures cluster after exactly 2 gates (102) or at the first lock (84); crash time p50 2.98 s.
+- climb_dive perfect: 191 failures, 136 on the ground, 97 % index-wrong at start.
+- slalom perfect: 198 failures, 127 are not crashes (30 s in the air, too few gates), 74 of those pass no gate. On the sheet flights 0, 58, 140 stand in front of G4 with the next gate right and the gate after next shown in the wrong place.
+- Sheets and stats: `fpv-improvements/results/diag/`.
+
+## Root causes found in the code
+
+1. `geometry.gate_pose` size-based range uses the longest PIXEL edge: off-axis gates read up to 41 % too near with exact corners (-18 % at 50-60 deg). `scripts/check_size_range.py`.
+2. Estimator starts level, spawn tilt up to 8.6 deg per axis, tilt filter gain 0.05 per frame from in-plane up edges only: a gate 5 m ahead shown up to 0.75 m too high or low for 1-2 s.
+3. First lock takes the first of several equal-score hypotheses (two gates in view fit many label pairs). Gates look the same from both sides: the figure-8 maps onto itself turned by 180 deg; the climb-and-dive stadium too, except for heights.
+4. Only detections nearer than 3.55 m can anchor a hypothesis: no relocalisation on the first second of a long leg.
+5. Belief is scored on its own tracked poses, so a wrong labelling that matches every detection is never questioned.
+6. Standoff: the policy holds still when shown an unseen next gate or a wrong gate after next, and at a standstill no published rule changes the belief. Kinematic bench, drone held still 4 s in front of a start gate (16 gate-shift draws each): climb_dive G4 next gate untracked in 9 of 16, slalom G4 gate after next over 1 m off in 7 of 16 (closed loop: 127 non-crash failures on the slalom).
+
+## Fixes (all off by default, `--est v6` turns them on)
+
+Final preset (after round 4, below): `size_range=angular`, `tilt_fast` + `tilt_full_frames=20` (+ `sig_tilt_m=0.03`:
+the Kalman tilt states are told about the direct correction, else they take part of it back at the second frame),
+`fit_weight=0.3`, `next_seen_weight=0.3`, `anchor_range=8`, `entry_weight=0.4`, `reloc_evidence=10`, `pass_dir`,
+`scur_rigid`, `stall_steps=30`. `order_weight` exists as an option but is not in the preset.
+Default config verified bit-identical to git HEAD on 72 noisy kinematic flights x 302 steps (`tests/identity_check.py`), rechecked after every change.
+
+Kinematic bench with the final preset (480 flights, shifted gates, 10 deg tilt at start, open loop, 0.15 px noise,
+2 % misses), share of flights with a 0.3 s wrong-pose spell, fixes added in this order: v5 27.7 % -> range 19.6 ->
+tilt 9.4 -> fit 3.3 -> seen 3.3 -> anchors 1.7 -> entry 1.7 -> evidence 1.5 -> direction 1.5 -> rigid 0.8 -> stall 0.8.
+Wrong-pose steps 6.53 % -> 0.36 %. One fix removed from the full set: range 5.4 %, tilt 11.5, fit 2.1, anchors 2.1,
+seen 1.5, rigid 1.5, evidence 1.0, entry / direction / stall 0.8 (full set 0.8). Entry and stall do not show on this
+bench; they came from closed loop. Heavier noise: 0.4 px + 8 % misses 34.4 % -> 4.2 %, 0.8 px + 15 % 50.8 % -> 10.0 %.
+Tilt error after 0.1 s: 9.8 deg -> 0.8 deg. Unreal detector error on the published slalom run: p50 0.15 px, p90 0.41,
+p99 2.1.
+
+## Other repo changes
+
+- `render_airsim.py`: scratch under `tempfile.gettempdir()` instead of `/tmp`.
+- `imu_reset_masked` now takes the IMU config (was default config after the first episode).
+- README run steps 3 and 5 match the current `eval_student.py`.
+- `eval_est.py` stores per-flight outcomes; `scripts/compare_runs.py` (paired McNemar), `scripts/pool_stage5.py`, `scripts/diag_belief*.py`, `stage6_unreal.py --est`.
+- `tests/`: kinematic bench + 14 tests (`python -m pytest tests -q`, CPU, 49 s). `scripts/check_size_range.py`: the range study.
+- `scripts/acro_est.py` stores per-flight outcomes, `compare_runs.py` reads them. `requirements-sim.txt` pins versions.
+- Report builder: `fpv-improvements/report/` (`build.py --draft`, charts in `svg.py`, text in `sec_*.py`, data in `report/data/` made by `make_view.py`, `make_replay.py`, `tests/bench_series.py`, `tests/explore_estimator.py`).
+
+## Closed loop on the server, Nov 23 (server back 09:00, GPU 0 only)
+
+Stage 4 (detector noise model, published policy, 2,048 flights per track set, same flights for every estimator).
+Three-lap rate in %, noise x1. Result folders on the server under `runs/exp/`, mirrored in `results/exp/`.
+
+| track set | published | iter 1 | iter 2, entry | iter 2, entry + height | iter 3 = v6 |
+|---|---|---|---|---|---|
+| random | 92.48 | 98.83 | 98.93 | 98.88 | 99.32 |
+| circuit | 98.19 | 99.41 | 99.41 | 99.27 | 99.46 |
+| clockwise | 98.00 | 99.85 | 99.85 | 99.66 | 99.85 |
+| figure8 | 80.08 | 96.68 | 99.41 | 99.37 | 99.41 |
+| slalom | 79.25 | 97.02 | 96.97 | 96.83 | 98.58 |
+| climb_dive | 85.30 | 95.46 | 95.46 | 95.41 | 95.56 |
+| sprint_hairpin | 91.94 | 99.07 | 99.07 | 98.58 | 99.22 |
+
+- Iteration 1 (`stage4_iter1/v6`): the nine bench fixes. Figure-8 kept 71 failures, all new against the published
+  estimator: far anchors and the fit tie-break lock the half-turn twin at G1/G4 starts, crash inside 5 s.
+- Iteration 2 (`stage4_iter2/`): entry-side prior (`entry_weight=0.4`) removes them (71 to 1 at perfect corners). The
+  height gate tried for climb_dive changes nothing there and loses 11 flights on sprint_hairpin (paired, p=0.006):
+  removed from the code.
+- Iteration 3 (`stage4/v6`, final preset): standstill rule (`stall_steps=30`) moves the belief on when the drone
+  hovers. Slalom x1 96.97 to 98.58, random 98.93 to 99.32, no track set worse.
+- Final v6 against published at x1, flights gained/lost: random +145/-5, circuit +34/-8, clockwise +41/-3,
+  figure8 +407/-11, slalom +416/-20, climb_dive +287/-77, sprint_hairpin +164/-15. Exact McNemar p < 1e-4 everywhere.
+- Perfect corners, v6: random 99.76, circuit 99.76, clockwise 100.0, figure8 99.80, slalom 99.71, climb_dive 96.04,
+  sprint_hairpin 99.66. Noise x2: 97.95, 99.07, 99.22, 97.95, 95.21, 93.99, 97.61.
+- Climb and dive remainder (about 4.4 %): starts before G2/G5. Legs G2-G3, G3-G4, G5-G6, G6-G1 are congruent in plan,
+  so two gates do not say which leg this is and the third gate is not in view until after the second pass. Not an
+  estimator bug: the camera lacks the information. `--known-start` run queued to measure it.
+- GPU 0 is shared since 10:02 with another user's job (`CellDetectionNew src.run_tier0`, 4.6 GB on each card, it also
+  loads GPU 1). Stage 4 takes about 165-200 s per condition instead of 160. Stage 5 slices of 256 flights (22.6 GB)
+  will not fit next to it.
+- Known start (`--known-start`, x1, same flights): v6 climb_dive 95.56 to 99.66 (+85/-1), slalom 98.58 to 99.27,
+  figure8 99.41 to 99.80; every set at 99.3 or better. Published estimator with known start: random 94.6, circuit 97.5,
+  clockwise 96.9, figure8 90.2, slalom 88.3, climb_dive 95.2, sprint_hairpin 95.8. So v6's gain is not the start gate.
+- Unreal slalom, flights 0:24 of the published run, 4 instances on GPU 0: published estimator 20 of 24 (same four
+  flights fail as in the model page's per-flight file: 0, 15, 17, 23), v6 24 of 24, +4/-0, exact McNemar p = 0.125.
+  Flights 0 and 15 hover for 30 s on the published estimator (speed under 0.7 m/s 97 % of the time, next gate shown
+  right), flight 17 passes 5 gates and then flies around lost, flight 23 crashes at 2.4 s.
+- v6 diag traces (x1, 2,048 flights each, `runs/exp/diag/*_x1_v6.npz`): climb_dive 101 fail, 88 of them first wrong
+  after exactly 2 gates; slalom 33 fail; figure8 16 fail.
+- Queue from 11:04: `s4abl` (ablation x1), then `chainA` (stage 5 random 0:1024 base and v6, latency bench, Unreal
+  figure8 pair, `v6 reloc_evidence=5.0`), `uevideo` (side-by-side Unreal video of slalom flights 0 and 17).
+- Round-3 preset at the other levels (results now in `*_iter3`): stage 5 random 0:1024 93.5 to 99.4 (+66/-5, p 1e-14,
+  README 93.8 on 2,048); Unreal slalom 48 flights 41 to 48, figure8 24 flights 21 to 24 (pooled +10/-0, p 0.002);
+  on-board latency 1.74 ms published, 1.72 ms v6 (batch 1, RTX 4090). Closed-loop ablation x1: every option costs
+  flights when removed (range 93, tilt 72, anchors 72, rigid 67, entry 56, evidence 54, fit 50, stall 47, order 19,
+  seen 15, direction 5 of 14,336); order, seen and direction not significant on any single track.
+  `reloc_evidence=5.0` instead of 10: climb_dive +19/-6, figure8 +12/-3, slalom +14/-16, random +2/-6. Not adopted.
+
+## Round 4, the split-S check (Nov 23, afternoon)
+
+- Split-S (own policy `est_acro_v5/ckpt_eval1.pkl`, detector `C_acro`), Unreal 24 flights: published 23 of 24 with 1
+  crash (same flight 13 fails as in the published file), round-3 preset 22 of 24 with 4 crashes. Three of the four are
+  ground crashes in the dive 1.1 to 1.3 s after G1, next index right, next-gate pose wrong.
+- Noise-model level (`scripts/acro_est.py`, 2,048 flights, per-flight outcomes added; `bin/acro_matrix.sh`):
+  published 98.29 / 95.17 (perfect / x1) with 3 / 19 dive crashes, round-3 preset 97.75 / 97.66 with 34 / 30.
+  Ablation on the split-S: without `order_weight` 99.12 / 98.68 with 4 / 7 dive crashes, without `fit_weight`
+  99.22 / 98.83 with 4 / 5; every other option leaves 24 to 41 dive crashes.
+- Tried and dropped: course-order priors only while unlocked (`order_first_lock`): split-S 97.85 / 97.27 with 32 / 34
+  dive crashes, flat x1 -36 flights. The option is not in the code any more. So the harm of the prior is not a
+  relock while locked. I do not know the mechanism.
+- Unreal dive crashes are a second fault. Flights 16:24 (held 3 dive crashes): `tilt_fast=False` 2 crashes of 8,
+  whole up vector off (`tilt_full_near=-1 tilt_full_far=-0.5`) 0 of 8. New option `tilt_full_frames` (whole up
+  vector for the first N tilt measurements only).
+- Candidates: T1 = round 3 + `tilt_full_frames=20`: split-S noise 97.71 / 97.61 (dive 34 / 27), flat x1 -12 flights
+  (n.s.). T2 = T1 without `order_weight`: split-S noise 99.02 / 98.34 (dive 4 / 8), flat x1 -24 flights (n.s. per
+  track), Unreal split-S 23 of 24 with 1 crash. T2 is the final `v6` preset (10 fixes).
+- 15:18: round-3 results archived (`bin/archive_round3.sh`), job `final` reruns the v6 side with the final preset:
+  stage 4 perfect/x1/x2, known start, stage 5 random 0:1024, Unreal slalom 0:24 and 24:48, figure8, video, diag,
+  latency, ablation, cumulative. Split-S results of T2 are reused as `acro/v6` and `unreal/v6/split_s.json`.
+- 17:06: `final` done. Final v6 against the published estimator, same flights:
+  - Stage 4 x1: random 92.48 to 99.07 (+145/-9), circuit 98.19 to 99.51 (+34/-7), clockwise 98.00 to 99.85 (+40/-2),
+    figure8 80.08 to 99.07 (+404/-15), slalom 79.25 to 98.34 (+411/-20), climb_dive 85.30 to 95.31 (+282/-77),
+    sprint_hairpin 91.94 to 99.02 (+161/-16). Mean failure 10.68 % to 1.40 %. Largest p 2.5e-5 (circuit).
+    The x1 file is flight-for-flight identical to the T2 test run.
+  - Perfect corners: 99.7, 99.7, 100.0, 99.8, 99.7, 95.7, 99.7. Noise x2: 97.0, 99.5, 99.1, 96.6, 95.4, 93.7, 97.8.
+  - Known start, v6 x1: climb_dive 95.3 to 99.6 (+93/-6), slalom 98.3 to 99.3, figure8 99.1 to 99.7.
+  - Stage 5 random 0:1024: 93.5 to 99.4 (+65/-4, p 3e-15).
+  - Unreal: slalom 48 flights 41 to 48, figure8 24 flights 21 to 24 (pooled +10/-0, p 0.002), split-S 23 to 23.
+  - Split-S noise model: perfect 98.29 to 99.02 (dive crashes 3 and 4), x1 95.17 to 98.34 (+81/-16, dive 19 and 8).
+  - Closed-loop ablation x1 (flights lost of 14,336 when one fix is removed): range 109, stall 74, fit 68, entry 65,
+    anchors 64, rigid 63, tilt 58, evidence 47, seen 13, direction 8. Only direction is not significant on any track.
+  - Cumulative x1 (mean failure): 10.68, range 6.45, tilt 6.14, fit 3.94, seen 3.90, anchors 3.38, entry 2.92,
+    evidence 2.56, direction 2.56, rigid 1.91, stall 1.40.
+  - Latency batch 1 on the 4090: published 1.74 ms, v6 1.72 ms (detector + estimator + policy).
+- Replays regenerated from the new traces (figure8 flight 52, slalom flight 419), videos of slalom flights 0 and 17.
+- Report built without `--draft`: `report/out/fpv-racing-report.html`.
+- Evening: a second page from the same result files, `report/out/fpv-racing-comparison.html` (`report/compare.py`,
+  built with `build.py --page compare`). It sets the published work next to this work: two dot grids of 1,000 flights,
+  the baseline rerun, two videos and two replays, every test level in one chart, how the lost flights end, flights won
+  and lost, the ten fixes as before and after, what v6 does not fix, the repository before and after, the timeline.
+- While building it I found that four charts of the full report labelled an axis with a step of 2.5 as 0, 2, 5, 8, 10.
+  Fixed in `svg.py` (`tick_digits`), full report rebuilt. Also: a replay now prints as its last frame, charts scroll
+  sideways on a phone, and the note on tests reads "check scripts run by hand and no test suite".
+- PDFs of both pages are made in headless Chrome with print media, A4, backgrounds on.
+
+## One repository (Nov 23, 20:30)
+
+- `fpv-improvements/` moved from beside the clone into it, so one repository holds the code changes and the study.
+  The builder, the bench scripts and this log follow the new layout. Paths below are relative to the repository root.
+- The work is committed on `main` on top of `1e63a62`. `origin` is the private repository
+  `raghav-rathi/rl-fpv-racing`, `upstream` is `Abuudiii/rl-experiments`.
+- The comparison page counts changed lines against `1e63a62`, not against `HEAD`, so it builds the same after the commit.
+- Not in the repository: `.venv-test`, the bench logs and the two clones of the model pages.
+- `.venv-test` is a plain venv with `numpy`, `jax`, `flax`, `optax`, `scipy` and `pytest`. It was created at the old
+  path, so call `fpv-improvements/.venv-test/bin/python` directly and do not source its `activate` script.
+
+## How the runs are made (GPU 0 only, one job at a time)
+
+Set `FPV_HOST` to `user@host` of the GPU server and `FPVW` to the work folder on it.
+`F=$FPVW` on the server, `. $F/env.sh` sets `FPVW`, `PY` and the caches.
+
+1. Sync: `rsync -a -e ssh --exclude __pycache__ --exclude .DS_Store --exclude runs --exclude third_party fpv-racing/ $FPV_HOST:$F/src/fpv-racing/`
+   and `rsync -a -e ssh fpv-improvements/server/ $FPV_HOST:$F/bin/`, then `chmod +x $F/bin/*`.
+2. Every GPU run goes through `bin/job NAME -- command` (GPU 0, lock, preflight, nice). `bin/jobwait NAME` blocks until it
+   ends. `bin/chain.sh "step" "step" ...` runs several steps in order inside one job. Separate jobs race for the lock.
+3. Stage 4: `bin/stage4_matrix.sh core|ablation|cumulative|known CONDITIONS` or `one CONDITIONS NAME est...`.
+   Results `runs/exp/stage4/<name>/eval_<cond>.json`, compared with `scripts/compare_runs.py A.json B.json`.
+4. Belief traces of failed flights: `bin/diag_v6.sh "x1"` writes `runs/exp/diag/<block>_x1_{base,v6}.npz`, stats and
+   sheets. `bin/make_replay.py trace base.npz v6.npz --flight N --out runs/exp/replay/<name>.json` makes a report replay.
+5. Stage 5: `bin/queue_stage5.sh OUT BLOCK:FROM:TO [--est v6]` in slices of 256, then `scripts/pool_stage5.py OUT`.
+6. Unreal: `bin/unreal_pair.sh BLOCK [IDX] [TAG]` flies base and v6 on the same flights with 4 instances.
+   `bin/ue_pair_video.py --a runs/exp/unreal/base --b runs/exp/unreal/v6 --block slalom --flights 0,17 --out runs/exp/video`
+   renders a side-by-side video from the flight records.
+7. Pull: `bash fpv-improvements/server/pull.sh` copies JSON, PNG, JPG and MP4 from `runs/exp` to `results/exp`.
+8. Report: `fpv-improvements/.venv-test/bin/python fpv-improvements/report/build.py` (add `--draft` while inputs are
+   missing), output `report/out/fpv-racing-report.html`. `--page compare` builds `report/out/fpv-racing-comparison.html`.

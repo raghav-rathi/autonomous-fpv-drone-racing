@@ -1,0 +1,1036 @@
+{
+ "v6 (all fixes) | waiting": {
+  "untracked_1s": 0.0026041666666666665,
+  "untracked_4s": 0.015625,
+  "pose_wrong_4s": 0.018229166666666668,
+  "after_next_off_4s": 0.046875
+ },
+ "v6 (all fixes) | exact": {
+  "idx_wrong": 0.03320906432748538,
+  "pose_wrong": 0.0032383040935672516,
+  "spell_frac": 0.010416666666666666,
+  "relocks_per_flight": 0.1375,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.0013157894736842105,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.22916666666666666
+   },
+   "clockwise": {
+    "pose_wrong": 0.0012426900584795323,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.1875
+   },
+   "figure8": {
+    "pose_wrong": 0.0010964912280701754,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.125
+   },
+   "slalom": {
+    "pose_wrong": 0.00402046783625731,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.14583333333333334
+   },
+   "climb_dive": {
+    "pose_wrong": 0.0033625730994152046,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.3125
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.0031432748538011697,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.125
+   },
+   "random": {
+    "pose_wrong": 0.004550438596491228,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.06770833333333333
+   }
+  }
+ },
+ "v6 (all fixes) | noisy": {
+  "idx_wrong": 0.03670321637426901,
+  "pose_wrong": 0.0035526315789473684,
+  "spell_frac": 0.008333333333333333,
+  "relocks_per_flight": 0.16875,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.001827485380116959,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.2916666666666667
+   },
+   "clockwise": {
+    "pose_wrong": 0.0014619883040935672,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.25
+   },
+   "figure8": {
+    "pose_wrong": 0.0016812865497076023,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.125
+   },
+   "slalom": {
+    "pose_wrong": 0.0097953216374269,
+    "spell_frac": 0.041666666666666664,
+    "idx_wrong_at_start": 0.16666666666666666
+   },
+   "climb_dive": {
+    "pose_wrong": 0.0035087719298245615,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.2916666666666667
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.0037280701754385964,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.125
+   },
+   "random": {
+    "pose_wrong": 0.003380847953216374,
+    "spell_frac": 0.005208333333333333,
+    "idx_wrong_at_start": 0.08333333333333333
+   }
+  }
+ },
+ "v6 without range | waiting": {
+  "untracked_1s": 0.0078125,
+  "untracked_4s": 0.018229166666666668,
+  "pose_wrong_4s": 0.020833333333333332,
+  "after_next_off_4s": 0.059895833333333336
+ },
+ "v6 without range | exact": {
+  "idx_wrong": 0.051907894736842104,
+  "pose_wrong": 0.013026315789473684,
+  "spell_frac": 0.05,
+  "relocks_per_flight": 0.2875,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.003947368421052632,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.3333333333333333
+   },
+   "clockwise": {
+    "pose_wrong": 0.0038742690058479533,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.22916666666666666
+   },
+   "figure8": {
+    "pose_wrong": 0.03223684210526316,
+    "spell_frac": 0.125,
+    "idx_wrong_at_start": 0.2708333333333333
+   },
+   "slalom": {
+    "pose_wrong": 0.019152046783625733,
+    "spell_frac": 0.0625,
+    "idx_wrong_at_start": 0.14583333333333334
+   },
+   "climb_dive": {
+    "pose_wrong": 0.007894736842105263,
+    "spell_frac": 0.041666666666666664,
+    "idx_wrong_at_start": 0.2916666666666667
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.009649122807017544,
+    "spell_frac": 0.08333333333333333,
+    "idx_wrong_at_start": 0.125
+   },
+   "random": {
+    "pose_wrong": 0.01337719298245614,
+    "spell_frac": 0.046875,
+    "idx_wrong_at_start": 0.09895833333333333
+   }
+  }
+ },
+ "v6 without range | noisy": {
+  "idx_wrong": 0.051535087719298246,
+  "pose_wrong": 0.013435672514619882,
+  "spell_frac": 0.05416666666666667,
+  "relocks_per_flight": 0.3020833333333333,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.004824561403508772,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.3333333333333333
+   },
+   "clockwise": {
+    "pose_wrong": 0.0038742690058479533,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.25
+   },
+   "figure8": {
+    "pose_wrong": 0.02463450292397661,
+    "spell_frac": 0.08333333333333333,
+    "idx_wrong_at_start": 0.20833333333333334
+   },
+   "slalom": {
+    "pose_wrong": 0.025292397660818713,
+    "spell_frac": 0.125,
+    "idx_wrong_at_start": 0.16666666666666666
+   },
+   "climb_dive": {
+    "pose_wrong": 0.009722222222222222,
+    "spell_frac": 0.0625,
+    "idx_wrong_at_start": 0.2708333333333333
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.011403508771929825,
+    "spell_frac": 0.10416666666666667,
+    "idx_wrong_at_start": 0.16666666666666666
+   },
+   "random": {
+    "pose_wrong": 0.013651315789473685,
+    "spell_frac": 0.041666666666666664,
+    "idx_wrong_at_start": 0.125
+   }
+  }
+ },
+ "v6 without tilt | waiting": {
+  "untracked_1s": 0.0,
+  "untracked_4s": 0.018229166666666668,
+  "pose_wrong_4s": 0.010416666666666666,
+  "after_next_off_4s": 0.041666666666666664
+ },
+ "v6 without tilt | exact": {
+  "idx_wrong": 0.046323099415204676,
+  "pose_wrong": 0.018771929824561405,
+  "spell_frac": 0.1125,
+  "relocks_per_flight": 0.18958333333333333,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.007821637426900585,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.2708333333333333
+   },
+   "clockwise": {
+    "pose_wrong": 0.007967836257309941,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.16666666666666666
+   },
+   "figure8": {
+    "pose_wrong": 0.01118421052631579,
+    "spell_frac": 0.041666666666666664,
+    "idx_wrong_at_start": 0.1875
+   },
+   "slalom": {
+    "pose_wrong": 0.0125,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.16666666666666666
+   },
+   "climb_dive": {
+    "pose_wrong": 0.03391812865497076,
+    "spell_frac": 0.3333333333333333,
+    "idx_wrong_at_start": 0.4166666666666667
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.02361111111111111,
+    "spell_frac": 0.1875,
+    "idx_wrong_at_start": 0.10416666666666667
+   },
+   "random": {
+    "pose_wrong": 0.022679093567251462,
+    "spell_frac": 0.13541666666666666,
+    "idx_wrong_at_start": 0.10416666666666667
+   }
+  }
+ },
+ "v6 without tilt | noisy": {
+  "idx_wrong": 0.05065058479532164,
+  "pose_wrong": 0.01932748538011696,
+  "spell_frac": 0.11458333333333333,
+  "relocks_per_flight": 0.21666666666666667,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.008406432748538011,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.3333333333333333
+   },
+   "clockwise": {
+    "pose_wrong": 0.008114035087719297,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.25
+   },
+   "figure8": {
+    "pose_wrong": 0.013450292397660818,
+    "spell_frac": 0.08333333333333333,
+    "idx_wrong_at_start": 0.1875
+   },
+   "slalom": {
+    "pose_wrong": 0.013742690058479532,
+    "spell_frac": 0.041666666666666664,
+    "idx_wrong_at_start": 0.1875
+   },
+   "climb_dive": {
+    "pose_wrong": 0.03530701754385965,
+    "spell_frac": 0.3541666666666667,
+    "idx_wrong_at_start": 0.4166666666666667
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.023757309941520467,
+    "spell_frac": 0.1875,
+    "idx_wrong_at_start": 0.125
+   },
+   "random": {
+    "pose_wrong": 0.022624269005847953,
+    "spell_frac": 0.11979166666666667,
+    "idx_wrong_at_start": 0.125
+   }
+  }
+ },
+ "v6 without fit | waiting": {
+  "untracked_1s": 0.0,
+  "untracked_4s": 0.03125,
+  "pose_wrong_4s": 0.020833333333333332,
+  "after_next_off_4s": 0.06770833333333333
+ },
+ "v6 without fit | exact": {
+  "idx_wrong": 0.058318713450292395,
+  "pose_wrong": 0.0036915204678362574,
+  "spell_frac": 0.010416666666666666,
+  "relocks_per_flight": 0.2791666666666667,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.001608187134502924,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.4791666666666667
+   },
+   "clockwise": {
+    "pose_wrong": 0.0012426900584795323,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.16666666666666666
+   },
+   "figure8": {
+    "pose_wrong": 0.0008771929824561404,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.22916666666666666
+   },
+   "slalom": {
+    "pose_wrong": 0.005628654970760234,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.2708333333333333
+   },
+   "climb_dive": {
+    "pose_wrong": 0.002266081871345029,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.3541666666666667
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.007529239766081872,
+    "spell_frac": 0.041666666666666664,
+    "idx_wrong_at_start": 0.10416666666666667
+   },
+   "random": {
+    "pose_wrong": 0.0044407894736842105,
+    "spell_frac": 0.015625,
+    "idx_wrong_at_start": 0.19270833333333334
+   }
+  }
+ },
+ "v6 without fit | noisy": {
+  "idx_wrong": 0.06292397660818713,
+  "pose_wrong": 0.005723684210526316,
+  "spell_frac": 0.020833333333333332,
+  "relocks_per_flight": 0.3104166666666667,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.0021198830409356723,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.4791666666666667
+   },
+   "clockwise": {
+    "pose_wrong": 0.001388888888888889,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.22916666666666666
+   },
+   "figure8": {
+    "pose_wrong": 0.0037280701754385964,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.22916666666666666
+   },
+   "slalom": {
+    "pose_wrong": 0.015277777777777777,
+    "spell_frac": 0.041666666666666664,
+    "idx_wrong_at_start": 0.2916666666666667
+   },
+   "climb_dive": {
+    "pose_wrong": 0.0035087719298245615,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.375
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.007090643274853801,
+    "spell_frac": 0.041666666666666664,
+    "idx_wrong_at_start": 0.14583333333333334
+   },
+   "random": {
+    "pose_wrong": 0.006030701754385965,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.203125
+   }
+  }
+ },
+ "v6 without seen | waiting": {
+  "untracked_1s": 0.0026041666666666665,
+  "untracked_4s": 0.015625,
+  "pose_wrong_4s": 0.018229166666666668,
+  "after_next_off_4s": 0.049479166666666664
+ },
+ "v6 without seen | exact": {
+  "idx_wrong": 0.034583333333333334,
+  "pose_wrong": 0.004502923976608187,
+  "spell_frac": 0.016666666666666666,
+  "relocks_per_flight": 0.1375,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.0013157894736842105,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.22916666666666666
+   },
+   "clockwise": {
+    "pose_wrong": 0.0012426900584795323,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.1875
+   },
+   "figure8": {
+    "pose_wrong": 0.0011695906432748538,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.125
+   },
+   "slalom": {
+    "pose_wrong": 0.016008771929824563,
+    "spell_frac": 0.0625,
+    "idx_wrong_at_start": 0.14583333333333334
+   },
+   "climb_dive": {
+    "pose_wrong": 0.003801169590643275,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.3125
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.0031432748538011697,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.125
+   },
+   "random": {
+    "pose_wrong": 0.004586988304093567,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.06770833333333333
+   }
+  }
+ },
+ "v6 without seen | noisy": {
+  "idx_wrong": 0.03850877192982456,
+  "pose_wrong": 0.004502923976608187,
+  "spell_frac": 0.014583333333333334,
+  "relocks_per_flight": 0.16458333333333333,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.001388888888888889,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.2916666666666667
+   },
+   "clockwise": {
+    "pose_wrong": 0.0014619883040935672,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.25
+   },
+   "figure8": {
+    "pose_wrong": 0.0012426900584795323,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.125
+   },
+   "slalom": {
+    "pose_wrong": 0.017909356725146198,
+    "spell_frac": 0.08333333333333333,
+    "idx_wrong_at_start": 0.16666666666666666
+   },
+   "climb_dive": {
+    "pose_wrong": 0.005994152046783626,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.2916666666666667
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.0037280701754385964,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.125
+   },
+   "random": {
+    "pose_wrong": 0.0033260233918128656,
+    "spell_frac": 0.005208333333333333,
+    "idx_wrong_at_start": 0.08333333333333333
+   }
+  }
+ },
+ "v6 without anchors | waiting": {
+  "untracked_1s": 0.0026041666666666665,
+  "untracked_4s": 0.0078125,
+  "pose_wrong_4s": 0.0078125,
+  "after_next_off_4s": 0.033854166666666664
+ },
+ "v6 without anchors | exact": {
+  "idx_wrong": 0.04035087719298246,
+  "pose_wrong": 0.004846491228070175,
+  "spell_frac": 0.020833333333333332,
+  "relocks_per_flight": 0.14583333333333334,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.0013157894736842105,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.2708333333333333
+   },
+   "clockwise": {
+    "pose_wrong": 0.0012426900584795323,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.16666666666666666
+   },
+   "figure8": {
+    "pose_wrong": 0.0012426900584795323,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.14583333333333334
+   },
+   "slalom": {
+    "pose_wrong": 0.018494152046783625,
+    "spell_frac": 0.08333333333333333,
+    "idx_wrong_at_start": 0.14583333333333334
+   },
+   "climb_dive": {
+    "pose_wrong": 0.005482456140350877,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.3125
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.0035087719298245615,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.125
+   },
+   "random": {
+    "pose_wrong": 0.0042945906432748536,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.07291666666666667
+   }
+  }
+ },
+ "v6 without anchors | noisy": {
+  "idx_wrong": 0.04187134502923977,
+  "pose_wrong": 0.005248538011695906,
+  "spell_frac": 0.020833333333333332,
+  "relocks_per_flight": 0.16458333333333333,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.0013157894736842105,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.3541666666666667
+   },
+   "clockwise": {
+    "pose_wrong": 0.0014619883040935672,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.1875
+   },
+   "figure8": {
+    "pose_wrong": 0.005336257309941521,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.125
+   },
+   "slalom": {
+    "pose_wrong": 0.019078947368421053,
+    "spell_frac": 0.08333333333333333,
+    "idx_wrong_at_start": 0.16666666666666666
+   },
+   "climb_dive": {
+    "pose_wrong": 0.005774853801169591,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.2916666666666667
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.006432748538011696,
+    "spell_frac": 0.041666666666666664,
+    "idx_wrong_at_start": 0.14583333333333334
+   },
+   "random": {
+    "pose_wrong": 0.0032711988304093566,
+    "spell_frac": 0.010416666666666666,
+    "idx_wrong_at_start": 0.125
+   }
+  }
+ },
+ "v6 without entry | waiting": {
+  "untracked_1s": 0.0026041666666666665,
+  "untracked_4s": 0.018229166666666668,
+  "pose_wrong_4s": 0.0234375,
+  "after_next_off_4s": 0.059895833333333336
+ },
+ "v6 without entry | exact": {
+  "idx_wrong": 0.03320906432748538,
+  "pose_wrong": 0.0032383040935672516,
+  "spell_frac": 0.010416666666666666,
+  "relocks_per_flight": 0.1375,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.0013157894736842105,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.22916666666666666
+   },
+   "clockwise": {
+    "pose_wrong": 0.0012426900584795323,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.1875
+   },
+   "figure8": {
+    "pose_wrong": 0.0010964912280701754,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.125
+   },
+   "slalom": {
+    "pose_wrong": 0.00402046783625731,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.14583333333333334
+   },
+   "climb_dive": {
+    "pose_wrong": 0.0033625730994152046,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.3125
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.0031432748538011697,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.125
+   },
+   "random": {
+    "pose_wrong": 0.004550438596491228,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.06770833333333333
+   }
+  }
+ },
+ "v6 without entry | noisy": {
+  "idx_wrong": 0.03670321637426901,
+  "pose_wrong": 0.0035526315789473684,
+  "spell_frac": 0.008333333333333333,
+  "relocks_per_flight": 0.16875,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.001827485380116959,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.2916666666666667
+   },
+   "clockwise": {
+    "pose_wrong": 0.0014619883040935672,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.25
+   },
+   "figure8": {
+    "pose_wrong": 0.0016812865497076023,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.125
+   },
+   "slalom": {
+    "pose_wrong": 0.0097953216374269,
+    "spell_frac": 0.041666666666666664,
+    "idx_wrong_at_start": 0.16666666666666666
+   },
+   "climb_dive": {
+    "pose_wrong": 0.0035087719298245615,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.2916666666666667
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.0037280701754385964,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.125
+   },
+   "random": {
+    "pose_wrong": 0.003380847953216374,
+    "spell_frac": 0.005208333333333333,
+    "idx_wrong_at_start": 0.08333333333333333
+   }
+  }
+ },
+ "v6 without evidence | waiting": {
+  "untracked_1s": 0.005208333333333333,
+  "untracked_4s": 0.015625,
+  "pose_wrong_4s": 0.036458333333333336,
+  "after_next_off_4s": 0.0703125
+ },
+ "v6 without evidence | exact": {
+  "idx_wrong": 0.03493421052631579,
+  "pose_wrong": 0.003976608187134503,
+  "spell_frac": 0.0125,
+  "relocks_per_flight": 0.1375,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.0019005847953216374,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.22916666666666666
+   },
+   "clockwise": {
+    "pose_wrong": 0.0012426900584795323,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.1875
+   },
+   "figure8": {
+    "pose_wrong": 0.0013157894736842105,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.125
+   },
+   "slalom": {
+    "pose_wrong": 0.004824561403508772,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.14583333333333334
+   },
+   "climb_dive": {
+    "pose_wrong": 0.005482456140350877,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.3125
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.005994152046783626,
+    "spell_frac": 0.041666666666666664,
+    "idx_wrong_at_start": 0.125
+   },
+   "random": {
+    "pose_wrong": 0.004751461988304093,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.06770833333333333
+   }
+  }
+ },
+ "v6 without evidence | noisy": {
+  "idx_wrong": 0.041396198830409354,
+  "pose_wrong": 0.004488304093567251,
+  "spell_frac": 0.010416666666666666,
+  "relocks_per_flight": 0.17083333333333334,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.002997076023391813,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.2916666666666667
+   },
+   "clockwise": {
+    "pose_wrong": 0.0014619883040935672,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.25
+   },
+   "figure8": {
+    "pose_wrong": 0.0014619883040935672,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.125
+   },
+   "slalom": {
+    "pose_wrong": 0.011549707602339181,
+    "spell_frac": 0.041666666666666664,
+    "idx_wrong_at_start": 0.16666666666666666
+   },
+   "climb_dive": {
+    "pose_wrong": 0.0060672514619883045,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.2916666666666667
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.006652046783625731,
+    "spell_frac": 0.041666666666666664,
+    "idx_wrong_at_start": 0.125
+   },
+   "random": {
+    "pose_wrong": 0.003673245614035088,
+    "spell_frac": 0.005208333333333333,
+    "idx_wrong_at_start": 0.08333333333333333
+   }
+  }
+ },
+ "v6 without direction | waiting": {
+  "untracked_1s": 0.0026041666666666665,
+  "untracked_4s": 0.015625,
+  "pose_wrong_4s": 0.018229166666666668,
+  "after_next_off_4s": 0.046875
+ },
+ "v6 without direction | exact": {
+  "idx_wrong": 0.03320906432748538,
+  "pose_wrong": 0.0032383040935672516,
+  "spell_frac": 0.010416666666666666,
+  "relocks_per_flight": 0.1375,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.0013157894736842105,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.22916666666666666
+   },
+   "clockwise": {
+    "pose_wrong": 0.0012426900584795323,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.1875
+   },
+   "figure8": {
+    "pose_wrong": 0.0010964912280701754,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.125
+   },
+   "slalom": {
+    "pose_wrong": 0.00402046783625731,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.14583333333333334
+   },
+   "climb_dive": {
+    "pose_wrong": 0.0033625730994152046,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.3125
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.0031432748538011697,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.125
+   },
+   "random": {
+    "pose_wrong": 0.004550438596491228,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.06770833333333333
+   }
+  }
+ },
+ "v6 without direction | noisy": {
+  "idx_wrong": 0.03670321637426901,
+  "pose_wrong": 0.0035526315789473684,
+  "spell_frac": 0.008333333333333333,
+  "relocks_per_flight": 0.16875,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.001827485380116959,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.2916666666666667
+   },
+   "clockwise": {
+    "pose_wrong": 0.0014619883040935672,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.25
+   },
+   "figure8": {
+    "pose_wrong": 0.0016812865497076023,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.125
+   },
+   "slalom": {
+    "pose_wrong": 0.0097953216374269,
+    "spell_frac": 0.041666666666666664,
+    "idx_wrong_at_start": 0.16666666666666666
+   },
+   "climb_dive": {
+    "pose_wrong": 0.0035087719298245615,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.2916666666666667
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.0037280701754385964,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.125
+   },
+   "random": {
+    "pose_wrong": 0.003380847953216374,
+    "spell_frac": 0.005208333333333333,
+    "idx_wrong_at_start": 0.08333333333333333
+   }
+  }
+ },
+ "v6 without rigid | waiting": {
+  "untracked_1s": 0.0,
+  "untracked_4s": 0.010416666666666666,
+  "pose_wrong_4s": 0.013020833333333334,
+  "after_next_off_4s": 0.06510416666666667
+ },
+ "v6 without rigid | exact": {
+  "idx_wrong": 0.05851608187134503,
+  "pose_wrong": 0.003662280701754386,
+  "spell_frac": 0.014583333333333334,
+  "relocks_per_flight": 0.1,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.0038742690058479533,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.22916666666666666
+   },
+   "clockwise": {
+    "pose_wrong": 0.0013157894736842105,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.1875
+   },
+   "figure8": {
+    "pose_wrong": 0.0010964912280701754,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.125
+   },
+   "slalom": {
+    "pose_wrong": 0.004239766081871345,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.14583333333333334
+   },
+   "climb_dive": {
+    "pose_wrong": 0.0035087719298245615,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.3125
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.0043128654970760235,
+    "spell_frac": 0.041666666666666664,
+    "idx_wrong_at_start": 0.125
+   },
+   "random": {
+    "pose_wrong": 0.004568713450292397,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.06770833333333333
+   }
+  }
+ },
+ "v6 without rigid | noisy": {
+  "idx_wrong": 0.06998538011695907,
+  "pose_wrong": 0.0043421052631578945,
+  "spell_frac": 0.014583333333333334,
+  "relocks_per_flight": 0.11666666666666667,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.007309941520467836,
+    "spell_frac": 0.041666666666666664,
+    "idx_wrong_at_start": 0.2916666666666667
+   },
+   "clockwise": {
+    "pose_wrong": 0.0014619883040935672,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.25
+   },
+   "figure8": {
+    "pose_wrong": 0.0016812865497076023,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.125
+   },
+   "slalom": {
+    "pose_wrong": 0.010672514619883042,
+    "spell_frac": 0.041666666666666664,
+    "idx_wrong_at_start": 0.16666666666666666
+   },
+   "climb_dive": {
+    "pose_wrong": 0.0037280701754385964,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.2916666666666667
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.004824561403508772,
+    "spell_frac": 0.041666666666666664,
+    "idx_wrong_at_start": 0.125
+   },
+   "random": {
+    "pose_wrong": 0.003435672514619883,
+    "spell_frac": 0.005208333333333333,
+    "idx_wrong_at_start": 0.08333333333333333
+   }
+  }
+ },
+ "v6 without stall | waiting": {
+  "untracked_1s": 0.0,
+  "untracked_4s": 0.0,
+  "pose_wrong_4s": 0.0,
+  "after_next_off_4s": 0.010416666666666666
+ },
+ "v6 without stall | exact": {
+  "idx_wrong": 0.03320906432748538,
+  "pose_wrong": 0.0032383040935672516,
+  "spell_frac": 0.010416666666666666,
+  "relocks_per_flight": 0.1375,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.0013157894736842105,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.22916666666666666
+   },
+   "clockwise": {
+    "pose_wrong": 0.0012426900584795323,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.1875
+   },
+   "figure8": {
+    "pose_wrong": 0.0010964912280701754,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.125
+   },
+   "slalom": {
+    "pose_wrong": 0.00402046783625731,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.14583333333333334
+   },
+   "climb_dive": {
+    "pose_wrong": 0.0033625730994152046,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.3125
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.0031432748538011697,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.125
+   },
+   "random": {
+    "pose_wrong": 0.004550438596491228,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.06770833333333333
+   }
+  }
+ },
+ "v6 without stall | noisy": {
+  "idx_wrong": 0.03670321637426901,
+  "pose_wrong": 0.0035526315789473684,
+  "spell_frac": 0.008333333333333333,
+  "relocks_per_flight": 0.16875,
+  "never_locked": 0.0,
+  "by_layout": {
+   "circuit": {
+    "pose_wrong": 0.001827485380116959,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.2916666666666667
+   },
+   "clockwise": {
+    "pose_wrong": 0.0014619883040935672,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.25
+   },
+   "figure8": {
+    "pose_wrong": 0.0016812865497076023,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.125
+   },
+   "slalom": {
+    "pose_wrong": 0.0097953216374269,
+    "spell_frac": 0.041666666666666664,
+    "idx_wrong_at_start": 0.16666666666666666
+   },
+   "climb_dive": {
+    "pose_wrong": 0.0035087719298245615,
+    "spell_frac": 0.0,
+    "idx_wrong_at_start": 0.2916666666666667
+   },
+   "sprint_hairpin": {
+    "pose_wrong": 0.0037280701754385964,
+    "spell_frac": 0.020833333333333332,
+    "idx_wrong_at_start": 0.125
+   },
+   "random": {
+    "pose_wrong": 0.003380847953216374,
+    "spell_frac": 0.005208333333333333,
+    "idx_wrong_at_start": 0.08333333333333333
+   }
+  }
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "device": "cuda:0",
+ "policy": "runs/percep/policy/train/est_rand_v5/ckpt_latest.pkl",
+ "batch_1": {
+  "whole_chain_ms_per_step": 1.8915009498596191,
+  "whole_chain_steps_per_s": 528.6806755630848,
+  "flights_per_s_30s": 0.3524537837087232,
+  "drone_steps_per_s": 528.6806755630848,
+  "compile_plus_first_run_s": 12.018221616744995,
+  "onboard_det_est_policy_ms": {
+   "median": 1.7177005001940415,
+   "p99": 1.792365441087895
+  },
+  "render_only_ms": {
+   "median": 0.44083400007366436
+  }
+ }
+}

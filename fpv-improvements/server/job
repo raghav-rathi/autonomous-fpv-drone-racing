@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# job NAME -- command...
+# Run a command detached inside the work folder (cwd = the project) on GPU 0, the only card this work may use
+# (GPU 1 at PCI 42:00 fell off the bus under load on 2026-11-22 and four times before).
+# logs/NAME.log holds stdout+stderr, logs/NAME.pid the process id, logs/NAME.exit the exit code.
+#   - one job at a time: jobs wait for logs/gpu0.lock, so launching several queues them in order
+#   - no silent CPU fallback: JAX must open CUDA or fail (JAX_PLATFORMS), and the job refuses to start when
+#     nvidia-smi reports a lost device or CUDA does not initialise
+#   - niced, so other people's work on the machine comes first
+set -euo pipefail
+name=$1; shift
+[ "${1:-}" = "--" ] && shift
+. "${FPVW:?set FPVW to the work folder on the GPU server}/env.sh"
+cd "$FPVW/src/fpv-racing"
+log="$FPVW/logs/$name.log"
+rm -f "$FPVW/logs/$name.exit"
+export CUDA_VISIBLE_DEVICES=0 JAX_PLATFORMS=cuda,cpu
+nohup setsid nice -n 5 flock "$FPVW/logs/gpu0.lock" bash -c '
+  exitfile=$0
+  echo "[job] $(date "+%F %T") start: $*"
+  if nvidia-smi 2>&1 | grep -q -i -E "unknown error|unable to determine|lost"; then
+    echo "[job] GPU fault reported by nvidia-smi, not starting:"; nvidia-smi 2>&1 | head -n 3; echo 97 > "$exitfile"; exit 97
+  fi
+  if ! "$PY" -c "import ctypes,sys; sys.exit(ctypes.CDLL(\"libcuda.so.1\").cuInit(0))"; then
+    echo "[job] CUDA does not initialise (cuInit failed), not starting"; echo 98 > "$exitfile"; exit 98
+  fi
+  "$@"; rc=$?
+  echo "[job] $(date "+%F %T") exit $rc"; echo $rc > "$exitfile"' \
+  "$FPVW/logs/$name.exit" "$@" > "$log" 2>&1 < /dev/null &
+echo $! > "$FPVW/logs/$name.pid"
+echo "queued $name pid $! (GPU 0, one job at a time) log $log"

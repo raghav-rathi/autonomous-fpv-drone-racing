@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# jobwait NAME [TAIL_LINES]  : block until job NAME has finished, then print its exit code and log tail
+name=$1; n=${2:-30}
+L=${FPVW:?set FPVW to the work folder on the GPU server}/logs
+while [ ! -f "$L/$name.exit" ]; do
+  pid=$(cat "$L/$name.pid" 2>/dev/null || echo 0)
+  if ! kill -0 "$pid" 2>/dev/null; then
+    sleep 3
+    [ -f "$L/$name.exit" ] || { echo "[jobwait] $name is not running and left no exit code"; break; }
+  fi
+  sleep 5
+done
+echo "[jobwait] $name exit=$(cat "$L/$name.exit" 2>/dev/null || echo '?')"
+tail -n "$n" "$L/$name.log"
