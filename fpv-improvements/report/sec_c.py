@@ -494,10 +494,11 @@ published number.</p>
     ["<code>fpv/render_airsim.py</code>", "Scratch files go to the system's temporary folder.", "The path was fixed to <code>/tmp</code>. On a shared machine the temporary folder has to be configurable."],
     ["<code>scripts/eval_est.py</code>, <code>acro_est.py</code>", "Store the outcome of every flight.", "Paired tests need flight-by-flight results."],
     ["<code>scripts/compare_runs.py</code>", "New. Paired comparison of two evaluations with an exact McNemar test.", "The tables in this report."],
-    ["<code>scripts/diag_belief.py</code>, <code>diag_belief_plot.py</code>", "New. Record and draw what the estimator believed in failed flights.", "The diagnosis above."],
+    ["<code>scripts/diag_belief.py</code>, <code>diag_belief_plot.py</code>", "New. Record and draw what the estimator believed in failed flights. They can fly the evaluation's own flights and keep those one estimator loses against the other.", "The diagnosis above."],
     ["<code>scripts/pool_stage5.py</code>", "New. Pools sliced synthetic-renderer evaluations.", "2,048 flights at once need 58 GB of GPU memory."],
     ["<code>scripts/check_size_range.py</code>", "New. Measures the range error of the two size-based estimates over the image.", "Cause 1 above, and the numbers quoted in the code."],
     ["<code>scripts/stage6_unreal.py</code>, <code>check_estimator_sweep.py</code>", "<code>--est</code> accepts a preset and overrides.", "Run a published checkpoint on v6 without editing code."],
+    ["<code>scripts/train_est.py</code>", "<code>--est</code> takes a preset of the estimator.", "Retrain a policy on v6 with the published recipe."],
     ["<code>requirements-sim.txt</code>", "New. The package versions this reproduction ran on.", "The README installs whatever versions are current on the day."],
     ["<code>tests/</code>", f"New. Kinematic bench and {test_count()} tests.", "The repository had check scripts run by hand and no test suite."],
 ], wrapfirst=True)}
@@ -510,15 +511,18 @@ def incident(D) -> str:
     return f"""
 <p class="lede">On the first evening one of the two graphics cards dropped off the PCI bus under my load, and the reboot
 that should have cleared it hung. The server was unreachable for 14 hours, until someone power-cycled it the next
-morning. This section is the account of that.</p>
+morning. The same card has dropped three more times since, while none of my jobs ran. This section is the account
+of that.</p>
 <ul class="timeline">
-<li><time>Oct 26 twice, Oct 27, Nov 5</time>The kernel log holds four earlier entries of the same fault on the same card, <code>NVRM: Xid 79, GPU has fallen off the bus</code> at PCI address 42:00. They predate this work.</li>
+<li><time>Aug 20 to Nov 5</time>The kernel log holds 14 earlier entries of the same fault on the same card, <code>NVRM: Xid 79, GPU has fallen off the bus</code> at PCI address 42:00. They predate this work.</li>
 <li><time>Nov 22, afternoon</time>I ran jobs on both cards at once.</li>
 <li class="bad"><time>Nov 22, 16:27:56</time>Xid 79 on card 1. After it, CUDA failed to initialise on both cards.</li>
 <li class="bad"><time>The next 28 minutes</time>My two queued jobs did not stop. JAX fell back to the CPU without an error, and the jobs held about 25 cores of a machine other people share until I noticed and killed them.</li>
 <li><time>18:56</time>With the owner's approval I ran <code>sudo systemctl reboot</code>. The machine answered pings afterwards but no port opened again. It had hung on the way down or on the way up.</li>
 <li><time>Nov 23, 09:00</time>Power cycle on site. Both cards are listed again and the kernel log shows no new fault.</li>
 <li><time>Nov 23, morning</time>Three web servers of other projects had been started by hand and did not come back with the machine. The owner asked me to start them again. I did, with the settings their own scripts and logs showed, and checked that each one answers.</li>
+<li class="bad"><time>Nov 24, 01:41 and 23:52</time>Xid 79 on card 1 twice, with no job of mine on the machine. My last GPU job had ended at 17:06 on Nov 23. The server was restarted at 10:04 in between.</li>
+<li class="bad"><time>Nov 30, 01:22</time>Xid 79 on card 1, three and a half days after a restart on Nov 26. CUDA fails on both cards until the next reboot.</li>
 </ul>
 <h3>What I changed afterwards</h3>
 <ul>
@@ -528,7 +532,7 @@ morning. This section is the account of that.</p>
 <li>Queues stop at the first slice that fails.</li>
 <li>Jobs run at a lower priority than other people's work.</li>
 </ul>
-{callout("<p>Card 1 has now logged the same fault five times in a month. I would have it reseated and its power cabling checked before anyone relies on it for a long run. I did not use it again. On the morning of Nov 23 another user's job was running on it.</p>", "warn", "For whoever maintains the machine")}
+{callout("<p>Card 1 has logged the same fault 18 times between Aug 20 and Nov 30. A restart does not cure it. The card failed again 14 hours after the restart of Nov 24 and three and a half days after the one of Nov 26. In 15 of the 18 the driver marked card 0 as needing a reboot too, so one faulty card takes both out of service. I would have it reseated and its power cabling checked, or replaced, before anyone relies on the machine for a long run. I did not use it again. On the morning of Nov 23 another user's job was running on it.</p>", "warn", "For whoever maintains the machine")}
 """
 
 

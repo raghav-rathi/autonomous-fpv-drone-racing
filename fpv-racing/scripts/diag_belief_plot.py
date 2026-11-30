@@ -14,6 +14,10 @@ Taxonomy, per failed flight (fewer than 18 gates):
   first_wrong    how the first pose_wrong run began: at the first lock, right after a true gate pass (the estimate
                  of the new next gate is off), after an estimator pass event without a true pass (phantom pass),
                  after a relock or next-gate jump, or other
+  slow           share of steps under 0.7 m/s, the standstill speed of the estimator's stall rule
+
+``--completed-by OTHER.npz``, a trace of the same flights under another estimator, keeps the failures the other
+estimator flew three laps on: the flights this one loses against it.
 """
 
 from __future__ import annotations
@@ -70,6 +74,7 @@ def classify(z, e, dt=0.02):
         gates_before_first_wrong=int(z["passed"][:s, e].sum()) if s >= 0 else None,
         index_wrong_at_start=bool(wr[: min(5, T)].any()), relocks=int(z["u_relock"][:T, e].sum()),
         jumps=int(z["u_geo_jump"][:T, e].sum()), phantom_passes=int((z["u_pass"][:T, e] & ~z["passed"][:T, e]).sum()),
+        slow_frac=float((z["speed"][:T, e].astype(np.float32) < 0.7).mean()) if T else 0.0,
     )  # fmt: skip
 
 
@@ -124,12 +129,24 @@ def main():
     ap.add_argument("--n", type=int, default=20, help="failed flights on the sheet")
     ap.add_argument("--t-max", type=float, default=None, help="draw only the first seconds of each flight")
     ap.add_argument("--only", default=None, help="keep failures with this first_wrong / outcome label on the sheet")
+    ap.add_argument("--completed-by", default=None, help="trace of the same flights: keep the failures it completed")
     args = ap.parse_args()
     z = dict(np.load(args.trace, allow_pickle=False))
     summary = json.loads(str(z.pop("summary")))
+    fidx = z.pop("flight_idx", None)
     gates = z["passed"].sum(0)
     failed = np.flatnonzero(gates < 18)
+    if args.completed_by:
+        o = np.load(args.completed_by, allow_pickle=False)
+        if not np.array_equal(o["gates_pos"], z["gates_pos"]):
+            raise SystemExit(f"{args.completed_by} holds other flights than {args.trace}")
+        failed = failed[o["passed"].sum(0)[failed] >= 18]
     rows = [classify(z, e) for e in failed]
+    if fidx is not None:
+        for r in rows:
+            r["batch_flight"] = int(fidx[r["flight"]])
+            if summary.get("layouts"):
+                r["layout"] = summary["layouts"][r["batch_flight"] // summary["episodes"]]
     n = z["alive"].shape[1]
 
     def count(key, sel=rows):
@@ -140,8 +157,9 @@ def main():
 
     crashes = [r for r in rows if r["outcome"] != "time_limit"]
     stats = dict(
-        summary={k: v for k, v in summary.items() if k != "est"}, flights=n, failed=len(rows),
-        failed_frac=len(rows) / n, outcome=count("outcome"), first_wrong=count("first_wrong"),
+        summary={k: v for k, v in summary.items() if k != "est"}, completed_by=args.completed_by, flights=n,
+        failed=len(rows), failed_frac=len(rows) / n, outcome=count("outcome"), first_wrong=count("first_wrong"),
+        by_layout=count("layout") if rows and "layout" in rows[0] else None,
         first_wrong_of_crashes=count("first_wrong", crashes),
         crashes_with_pose_wrong_before=sum(bool(r["pose_wrong_before_crash"]) for r in crashes),
         gates_before_first_wrong=count("gates_before_first_wrong"),
@@ -167,8 +185,8 @@ def main():
     for ax, r in zip(axes.ravel(), pick):
         ax.axis("on")
         draw(ax, z, r["flight"], t_max=args.t_max)
-        ax.set_title(f"#{r['flight']} {r['outcome']} at {r['t_end']} s, {r['gates']} gates\nfirst wrong: {r['first_wrong']} "
-                     f"at {r['first_pose_wrong_s']} s", fontsize=7)  # fmt: skip
+        ax.set_title(f"{r.get('layout', '')} #{r.get('batch_flight', r['flight'])} {r['outcome']} at {r['t_end']} s, "
+                     f"{r['gates']} gates\nfirst wrong: {r['first_wrong']} at {r['first_pose_wrong_s']} s", fontsize=7)  # fmt: skip
     fig.tight_layout()
     fig.savefig(f"{out}_sheet.png", dpi=110)
     print("wrote", f"{out}_sheet.png")

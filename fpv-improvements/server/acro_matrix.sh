@@ -6,10 +6,11 @@
 #   acro_matrix.sh one CONDITIONS NAME [estimator overrides...]
 #
 # Results: runs/exp/acro/<name>/acro_est_<condition>.json (per-flight outcomes included: scripts/compare_runs.py).
+# POLICY=<checkpoint> evaluates another split-S policy (default: the published one).
 set -uo pipefail
 . "${FPVW:?set FPVW to the work folder on the GPU server}/env.sh"
 cd "$FPVW/src/fpv-racing"
-POLICY=runs/percep/policy/train/est_acro_v5/ckpt_eval1.pkl
+POLICY=${POLICY:-runs/percep/policy/train/est_acro_v5/ckpt_eval1.pkl}
 SET=${1:-core}; CONDS=${2:-perfect,x1}
 run() { # name est-overrides...
   local name=$1; shift

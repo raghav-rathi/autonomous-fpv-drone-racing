@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # job NAME -- command...
 # Run a command detached inside the work folder (cwd = the project) on GPU 0, the only card this work may use
-# (GPU 1 at PCI 42:00 fell off the bus under load on 2026-11-22 and four times before).
+# (GPU 1 at PCI 42:00 fell off the bus under load on 2026-11-22, and 17 more times between Aug 20 and Nov 30).
 # logs/NAME.log holds stdout+stderr, logs/NAME.pid the process id, logs/NAME.exit the exit code.
 #   - one job at a time: jobs wait for logs/gpu0.lock, so launching several queues them in order
 #   - no silent CPU fallback: JAX must open CUDA or fail (JAX_PLATFORMS), and the job refuses to start when

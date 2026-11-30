@@ -4,6 +4,8 @@
 #   unreal_pair.sh BLOCK [IDX] [TAG]   BLOCK = slalom | figure8 | climb_dive | ... | split_s     IDX default 0:24
 # Results: runs/exp/unreal/<base|v6><TAG>/<BLOCK>.json (per-flight outcomes) and rec/<BLOCK>_*.npz (flight records).
 # TAG keeps a second set of flights of the same track apart, e.g.  unreal_pair.sh slalom 24:72 _more
+# The split-S flights come from a batch of 32, as in the published run; ACRO_BATCH=256 draws a larger batch (other
+# flights, the same for both estimators) for more than 32 of them.
 set -uo pipefail
 . "${FPVW:?set FPVW to the work folder on the GPU server}/env.sh"
 cd "$FPVW/src/fpv-racing"
@@ -15,7 +17,7 @@ EXTRA=()
 if [ "$BLOCK" = split_s ]; then  # the acrobatic track has its own policy and detector fine-tune, and a batch of 32
   DET=runs/percep/stage6/det_ft/C_acro/ckpt_best.pkl
   POL=runs/percep/policy/train/est_acro_v5/ckpt_eval1.pkl
-  EXTRA=(--acro --batch 32)
+  EXTRA=(--acro --batch "${ACRO_BATCH:-32}")
 fi
 for est in base v6; do
   out=runs/exp/unreal/$est$TAG

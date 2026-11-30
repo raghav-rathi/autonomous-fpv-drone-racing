@@ -7,10 +7,11 @@
 # Results: runs/exp/stage4/<name>/eval_<condition>.json (per-flight outcomes included: scripts/compare_runs.py).
 # A configuration that already has its result files is skipped; the script stops at the first failure.
 # "known": both estimators told the first gate at the start (eval_est.py --known-start; files eval_<condition>_known.json).
+# POLICY=<checkpoint> evaluates another policy (default: the published one).
 set -uo pipefail
 . "${FPVW:?set FPVW to the work folder on the GPU server}/env.sh"
 cd "$FPVW/src/fpv-racing"
-POLICY=runs/percep/policy/train/est_rand_v5/ckpt_latest.pkl
+POLICY=${POLICY:-runs/percep/policy/train/est_rand_v5/ckpt_latest.pkl}
 SET=${1:-core}; CONDS=${2:-perfect,x1}
 KNOWN=()  # extra eval_est.py arguments
 SUFFIX=""  # of the result files

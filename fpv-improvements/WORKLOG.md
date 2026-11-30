@@ -8,7 +8,7 @@ Working notes for the report. Times are server time (EST), 2026-11-22 unless dat
 - Local helpers: `fpv-improvements/server/` (job, jobwait, queue_stage5.sh, airsim_smoke.py, debug_first_lock.py) synced to `$FPVW/bin`.
 - Hardware: Threadripper PRO 5955WX (32 threads), 125 GB RAM, 2x RTX 4090. Python 3.12.16 via uv, jax 0.12.1 (cuda12), flax 0.12.12, optax 0.2.9, crazyflow 0.4.0, mujoco 4.0.1.
 - Unreal: Project AirSim Blocks 1.0.1 under `$FPVW/airsim`; smoke test rendered the circuit, 1 instance, 9.6 s start, 25.9 frames/s closed loop.
-- 16:27:56 GPU 1 (PCI 42:00) Xid 79 "fallen off the bus" while both GPUs ran my jobs. Same Xid on the same card on Oct 26 (x2), Oct 27, Nov 5. cuInit returned 999 on both cards afterwards.
+- 16:27:56 GPU 1 (PCI 42:00) Xid 79 "fallen off the bus" while both GPUs ran my jobs. Same Xid on the same card 14 times before in the kernel log, the first on Aug 20 (latest Oct 26 x2, Oct 27, Nov 5). cuInit returned 999 on both cards afterwards.
 - My two queued jobs fell back to CPU and held ~25 cores for 28 min before I killed them.
 - 18:56 `sudo systemctl reboot` (approved by the owner). The machine did not come back: ping answers, every TCP port closed. Needs a power cycle. Owner: "it will be back tomorrow", no report until then.
 - Rules from the owner: GPU 0 only, one heavy job at a time, stay off GPU 1 even after a reboot.
@@ -186,6 +186,42 @@ Three-lap rate in %, noise x1. Result folders on the server under `runs/exp/`, m
 - Not in the repository: `.venv-test`, the bench logs and the two clones of the model pages.
 - `.venv-test` is a plain venv with `numpy`, `jax`, `flax`, `optax`, `scipy` and `pytest`. It was created at the old
   path, so call `fpv-improvements/.venv-test/bin/python` directly and do not source its `activate` script.
+
+## Card 1 again, the open items prepared (Nov 30)
+
+- 01:22:30 card 1 Xid 79 again, three and a half days after a server restart on Nov 26. `cuInit` returns 999 on both
+  cards, so no GPU work until a reboot. The whole kernel log holds 18 of these faults on card 1 since Aug 20, three of
+  them after Nov 22 while none of my jobs ran (Nov 24 01:41 and 23:52, Nov 30 01:22). In 15 of the 18 the driver marked
+  card 0 as needing a reboot too. The reports said four earlier faults, read from a shorter log; both pages corrected.
+- `scripts/train_est.py --est v6` trains on an option set of `estimator.PRESETS`. With the published arguments and
+  `--est v6`, the estimator settings equal the published checkpoint's plus the v6 preset field by field, and the
+  environment (apart from the batch) and PPO settings are the published ones, for the general and the split-S policy.
+  Two iterations of 64 drones each ran on the server's CPU.
+- `scripts/diag_belief.py --block layouts` flies the six layouts in one batch as `eval_est.py` does, `--flights` keeps
+  some flights, `--acro` loads the split-S layouts (with `--seed 7100` the flights of `acro_est.py`). On the CPU the kept
+  flights pass as many gates and fly as many steps as in `eval_est.py` and `acro_est.py`: 5 flights of the layouts
+  batch, 2 random, 16 split-S.
+- `scripts/diag_belief_plot.py --completed-by OTHER.npz` keeps the failures the other trace flew three laps on. Rows
+  carry `slow_frac`, `batch_flight` and `layout`.
+- Server scripts: `diag_lost.sh` (traces of the stage-4 x1 flights the two estimators end differently), `diag_acro.sh`
+  (split-S traces with and without the course-order prior), `train_v6.sh rand|acro` (the published recipe on v6) and
+  `remaining.sh` (everything left, in order, in one job). `stage4_matrix.sh`, `acro_matrix.sh` and `ue_one.sh` take the
+  policy from `POLICY` and `ACRO_POLICY`, `unreal_pair.sh` the split-S batch from `ACRO_BATCH`.
+- Preview from the per-layout traces of Nov 23, the same 2,048 flights for both estimators but not the evaluated ones,
+  in `results/exp/diag/<layout>_x1_<est>_lost_{stats.json,sheet.png}` (`diag_belief_plot.py --completed-by`).
+  Flights v6 loses against the published estimator and wins from it: climb dive 77 and 268, slalom 21 and 430,
+  figure eight 13 and 425. On climb dive all 77 go wrong right after a true gate pass, 70 of them after two gates. The
+  middle half end between 3.1 and 3.4 s, 43 on the ground and 33 out of bounds. v6 starts 75 of them with the wrong list index, the published
+  estimator 38. v6's shown gate goes wrong at the second pass (median step 88) and the index is right again only at
+  step 159, as the flight ends. In plan view climb dive maps onto itself under a half turn (gate 0 onto 3, 1 onto 4,
+  2 onto 5), only the heights differ. The faster relock in `remaining.sh` tests this directly.
+- One climb-dive trace of 2,048 flights had not finished after 17 minutes on 16 CPU cores, against 31 s on the GPU.
+  I stopped it when another project started CPU jobs at 03:24. The traces wait for the GPU.
+- The full-report PDF of Nov 23 lacked the figure-8 and slalom failure sheets. They load lazily and that print never
+  loaded them. Both PDFs reprinted through Chrome's DevTools `Page.printToPDF` (A4, backgrounds, margins 14 mm top and
+  bottom and 12 mm at the sides as before, window 1280 px wide). The comparison PDF comes out as before, the full
+  report now has the two sheets.
+- After a reboot: `bin/job remaining -- $FPVW/bin/remaining.sh` (GPU 0 only).
 
 ## How the runs are made (GPU 0 only, one job at a time)
 

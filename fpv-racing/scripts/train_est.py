@@ -7,7 +7,8 @@ Environment = the teacher's training config (dynamics, rewards, randomisation, r
 stick noise) from the ``--init`` checkpoint, observed through `fpv.env_est.EstEnv` with the noise condition
 ``--variant`` (`fpv.env_est.condition`: perfect, x05, x1, x2, x4, drop, rand). Asymmetric actor-critic
 warm-started from the teacher (`fpv.ppo_est`). ``--set env.<f>=v ppo.<f>=v`` overrides as in
-train_teacher.py. Outputs in ``--out/<name>/``: config.json, metrics.jsonl, ckpt_<iter>.pkl, ckpt_latest.pkl.
+train_teacher.py. ``--est v6`` trains on an option set of `fpv.perception.estimator.PRESETS` (``--set est.<f>=v``
+still overrides its fields). Outputs in ``--out/<name>/``: config.json, metrics.jsonl, ckpt_<iter>.pkl, ckpt_latest.pkl.
 ``--stop-at`` (epoch seconds): save and exit cleanly before that time (Slurm job end).
 """
 
@@ -30,6 +31,7 @@ import numpy as np  # noqa: E402
 
 from fpv import ppo, ppo_est  # noqa: E402
 from fpv.env_est import EstEnv, condition  # noqa: E402
+from fpv.perception import estimator  # noqa: E402
 
 
 def parse_overrides(pairs, env_cfg, ppo_cfg, ecfg):
@@ -66,6 +68,7 @@ def main():
     ap.add_argument("--resume", default=None, help="est-policy checkpoint to continue from (params + normaliser)")
     ap.add_argument("--log-std", type=float, default=None, help="reset the policy std (log) at the warm start")
     ap.add_argument("--set", nargs="*", default=[], metavar="scope.field=value")
+    ap.add_argument("--est", default=None, choices=sorted(estimator.PRESETS), help="estimator option set")
     ap.add_argument("--n-envs", type=int, default=None)
     ap.add_argument("--out", default=str(ROOT / "runs" / "percep" / "policy" / "train"))
     ap.add_argument("--log-every", type=int, default=20)
@@ -76,7 +79,10 @@ def main():
 
     _, t_params, t_norm, env_cfg, t_ppo, _ = ppo.load_checkpoint(args.init)
     ppo_cfg = dataclasses.replace(t_ppo, seed=args.seed)
-    env_cfg, ppo_cfg, ecfg = parse_overrides(args.set, env_cfg, ppo_cfg, condition(args.variant))
+    ecfg = condition(args.variant)
+    if args.est:
+        ecfg = dataclasses.replace(ecfg, est=dataclasses.replace(ecfg.est, **estimator.PRESETS[args.est]))
+    env_cfg, ppo_cfg, ecfg = parse_overrides(args.set, env_cfg, ppo_cfg, ecfg)
     if args.n_envs:
         env_cfg = dataclasses.replace(env_cfg, n_envs=args.n_envs)
     out = Path(args.out) / args.name

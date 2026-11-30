@@ -445,7 +445,7 @@ P=runs/percep/policy/train/est_rand_v5/ckpt_latest.pkl
 python scripts/eval_est.py --policy $P --conditions x1 --out runs/exp/stage4/base
 python scripts/eval_est.py --policy $P --conditions x1 --out runs/exp/stage4/v6 --est v6
 python scripts/compare_runs.py runs/exp/stage4/base/eval_x1.json runs/exp/stage4/v6/eval_x1.json</code></pre>
-{callout("<p>Card 1 of the server has logged the same fault five times in a month. It needs a look before anyone depends on it.</p>", "warn", "One thing that is not about the code")}
+{callout("<p>Card 1 of the server has logged the same fault 18 times between Aug 20 and Nov 30, three of them after Nov 22 while none of my jobs ran. In 15 of the 18 card 0 needed a reboot too. It needs a look before anyone depends on the machine.</p>", "warn", "One thing that is not about the code")}
 """
 
 
