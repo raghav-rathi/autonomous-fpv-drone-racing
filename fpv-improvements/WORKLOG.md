@@ -224,7 +224,7 @@ Three-lap rate in %, noise x1. Result folders on the server under `runs/exp/`, m
   report now has the two sheets.
 - After a reboot: `bin/job remaining -- $FPVW/bin/remaining.sh` (GPU 0 only).
 
-## The open items run (Nov 30 to Dec 1)
+## The open items run (Nov 30 to Dec 2)
 
 - Nov 30 15:15, at the owner's request: load test on both cards (bf16 matmuls in JAX, `nvidia-smi` every second).
   Card 0 alone 163.6 TFLOPS at 450 W, 135.8 at 300 W (17% less). Both at 300 W: card 1 Xid 79 at 15:21:05, 67 s in,
@@ -272,13 +272,25 @@ Three-lap rate in %, noise x1. Result folders on the server under `runs/exp/`, m
 - 22:49 the Unreal runs of 240 flights per track started (`unreal_pair.sh ... _big`), about 32 s per flight with four
   instances, so about 11.5 h for the three tracks on both estimators, then the stage-5 slices, about 2.6 h. At 00:30
   the published estimator had flown 132 of its 192 new slalom flights, no Xid.
-- Dec 2 00:30, an exploratory CPU trace started in `tmp/p6trace/` on the server: 512 climb-dive flights, the published
-  and the retrained policy, both on v6 (`diag_belief.py`), with `tmp/p6trace/ana.py` for speed and start counts. It is
-  not used by the reports.
-- Dec 2 about 00:45 the laptop changed networks and lost its route to the server and to github.com. The queue on the
-  server does not depend on the laptop. Left to do once both are reachable: `pull.sh`, `pool_stage5.py` on
-  `runs/exp/stage5/{base,v6}` after the last slice, the Unreal and stage-5 parts of both reports and of the README
-  table, PDFs, push.
+- Dec 2 00:30, a CPU trace (`JAX_PLATFORMS=cpu`, about 16 min each) of 512 climb-dive flights flown by the published
+  and by the retrained policy, both on v6, while card 0 ran the queue. Moved to `runs/exp/diag_policy/` and compared by
+  `server/diag_policy.sh` (`diag_pair.py`, now with `in_view` and `first_change_s`). Published 488, retrained 508 of
+  512; the retrained policy wins 21 and loses 1. In those 21 both start with the wrong next gate. The published policy
+  then sees 1.98 gates per frame in the first half second and 0.26 between 2.5 and 3 s, its first relock or jump comes
+  at a median 3.04 s and 16 of the 21 end before the index is right. The retrained policy keeps 1.86 to 3.0 gates in
+  view, relocks at 1.2 s and has the index right at a median 1.22 s. Over all 512 flights: 2.49 falling to 1.71 gates
+  per frame against 2.56 to 2.47.
+- Dec 2 about 00:45 the laptop changed networks and lost its route to the server (and github.com for a while). The
+  queue does not depend on the laptop and ended at 13:21, exit 0, no Xid on either card since the boot of Nov 30 16:14.
+- Unreal, 240 flights per track (`unreal/{base,v6}_big`, flights 48:240 slalom, 24:240 figure eight, 0:240 split-S
+  from a batch of 256): slalom 86.5 to 97.9% (+26/-4, p 6e-5), figure eight 85.2 to 100.0% (+32/-0), split-S 93.8 to
+  96.7% (+12/-5, p 0.14). With the earlier sets: slalom 207 to 236 of 240 (+33/-4), figure eight 205 to 240 of 240
+  (+35/-0), both 412 to 476 of 480 (+68/-4, p 5e-16); split-S 248 to 255 of 264 (+13/-6, p 0.17).
+- Synthetic renderer, all of it now (`pool_stage5.py runs/exp/stage5/{base,v6}` by hand after the last slice): random
+  2,048 flights 92.8 to 98.7% (+133/-12); the README's 93.8% is inside the rerun's interval [91.6, 93.9]. Named
+  tracks, the first 512 of each: published mean 92.7% (README 92.5% over 2,048), v6 98.8%, +219/-32; circuit 98.8 to
+  99.8, clockwise 98.0 to 100.0, figure eight 83.4 to 99.2, slalom 89.3 to 98.2, climb dive 91.6 to 95.5 (+41/-21,
+  p 0.015), sprint hairpin 94.9 to 99.8.
 
 ## How the runs are made (GPU 0 only, one job at a time)
 

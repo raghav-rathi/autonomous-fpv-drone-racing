@@ -108,9 +108,13 @@ def summary(D) -> str:
     s5 = sec_c.paired(D, "results/exp/stage5/base/pooled.json", "results/exp/stage5/v6/pooled.json")
     if s5 and "random" in s5:
         r = s5["random"]
+        named = [t for n, t in s5.items() if n != "random"]
+        named_txt = (f", and the six named tracks from {pct(sum(t['a_3laps'] for t in named) / len(named))} to "
+                     f"{pct(sum(t['b_3laps'] for t in named) / len(named))} on average over {named[0]['flights']:,} flights each"
+                     if len(named) == 6 else "")  # fmt: skip
         items.append(f"<b>With the real detector on rendered frames</b> the unseen random tracks go from {pct(r['a_3laps'])} to "
                      f"{pct(r['b_3laps'])} over the same {r['flights']:,} flights, with {r['gained']} flights won and {r['lost']} "
-                     f"lost, {sec_c.p_text(r['p_mcnemar'])}.")  # fmt: skip
+                     f"lost, {sec_c.p_text(r['p_mcnemar'])}{named_txt}.")  # fmt: skip
     ue = sec_c.unreal_paired(D)
     if ue:
         import compare_runs
@@ -196,7 +200,9 @@ def limits(D) -> str:
     if sp:
         s = sp["split_s"]
         a3, b3 = sec_c.n3(s, "a"), sec_c.n3(s, "b")
-        sp_txt = (f"In Unreal it completes {b3} of {s['flights']} flights there and the published estimator {a3}. "
+        sp_txt = (f"In Unreal it completes {b3} of {s['flights']} flights there and the published estimator {a3}, with "
+                  f"{s['gained']} flights won and {s['lost']} lost, {sec_c.p_text(s['p_mcnemar'])}"
+                  + (", a difference that could be chance. " if s["p_mcnemar"] >= 0.05 else ". ")
                   if a3 != b3 else f"In Unreal it completes {b3} of {s['flights']} flights there, as the published estimator does. ")  # fmt: skip
     ev = sec_c.paired(D, "results/exp/stage4/v6/eval_x1.json", "results/exp/stage4/v6_ev5/eval_x1.json", optional=True)
     ev3 = sec_c.paired(D, "results/exp/stage4_iter3/v6/eval_x1.json", "results/exp/stage4_iter3/v6_ev5/eval_x1.json", optional=True)
@@ -228,8 +234,11 @@ def limits(D) -> str:
                      + (f" but loses on the {' and the '.join(lose)}" if lose else "")
                      + ", and part of each difference may come from the run rather than from the estimator. The rest of this "
                      "report uses the published policy.</li>")  # fmt: skip
-        policy_next = ("<li><b>Train the policy on v6 with more seeds</b>, and trace how the retrained policy flies the start "
-                       "of the climb and dive.</li>")  # fmt: skip
+        policy_traced = D.opt("results/exp/diag_policy/climb_dive_x1_pair.json") is not None
+        policy_next = ("<li><b>Train the policy on v6 with more seeds</b>"
+                       + (f", and find out why the retrained policy loses on the {' and the '.join(lose)}" if policy_traced and lose else
+                          "" if policy_traced else ", and trace how the retrained policy flies the start of the climb and dive")
+                       + ".</li>")  # fmt: skip
     else:
         policy_li = ("<li><b>One policy.</b> The published policy learned to fly on the published estimator and its errors. It "
                      "was not retrained on v6, so the results show what the estimator alone buys. A policy trained on v6 could "
@@ -262,7 +271,8 @@ before it commits. The measurement above says how much that is worth.</li>
 {ev_txt}
 {policy_next}
 {ue_next}
-<li><b>Have card 1 looked at</b> before anyone depends on it.</li>
+<li><b>Watch card 1 under its next long load.</b> It has not faulted since the owner worked on the cards, but it has
+carried little load since.</li>
 </ul>
 """
 

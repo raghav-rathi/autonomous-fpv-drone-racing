@@ -89,16 +89,19 @@ Real detector, the same flights for both estimators:
 
 | Test | Flights | Published estimator | v6 | Flights won / lost |
 |---|---|---|---|---|
-| Synthetic renderer, unseen random tracks | 1,024 | 93.5% | 99.4% | 65 / 4 |
-| Unreal, slalom | 48 | 41 of 48 | 48 of 48 | 7 / 0 |
-| Unreal, figure-8 | 24 | 21 of 24 | 24 of 24 | 3 / 0 |
-| Unreal, split-S | 24 | 23 of 24 | 23 of 24 | 1 / 1 |
+| Synthetic renderer, unseen random tracks | 2,048 | 92.8% | 98.7% | 133 / 12 |
+| Synthetic renderer, six named tracks | 512 each | 92.7% mean | 98.8% mean | 219 / 32 |
+| Unreal, slalom | 240 | 207 of 240 | 236 of 240 | 33 / 4 |
+| Unreal, figure-8 | 240 | 205 of 240 | 240 of 240 | 35 / 0 |
+| Unreal, split-S | 264 | 248 of 264 | 255 of 264 | 13 / 6 |
 
-The synthetic-renderer row is the first 1,024 of the 2,048 flights behind the 93.8% at the top of this section. The
-first 24 Unreal slalom flights and the split-S flights are the ones listed there, rerun on one RTX 4090, and the same
-flights fail with the published estimator as in the published per-flight files. On the 72 slalom and figure-8 flights
-together v6 wins 10 and loses none, p = 0.002. On the split-S it is level with the published estimator. Detector,
-estimator and policy take 1.7 ms per control step on an RTX 4090 with either estimator.
+The synthetic-renderer rows are the 2,048 random-track flights behind the 93.8% at the top of this section and the
+first 512 flights of each named track behind the 92.5% mean. Both published numbers fall inside the 95% intervals of
+the reruns. The first 24 Unreal slalom flights and the first 24 split-S flights are the ones listed there, rerun on one
+RTX 4090, and the same flights fail with the published estimator as in the published per-flight files. The other 240
+split-S flights come from a batch of 256. On the 480 slalom and figure-8 flights together v6 wins 68 and loses 4,
+p < 0.001. On the split-S the difference could be chance (p = 0.17). Detector, estimator and policy take 1.7 ms per
+control step on an RTX 4090 with either estimator.
 
 What the fixes change:
 
@@ -154,7 +157,9 @@ comes close to what an announced start gate gives, and the sprint into a hairpin
 detector it completes 1,013 of 1,024 random tracks on the synthetic renderer, where the published policy on v6
 completes 1,018, and in Unreal all 48 slalom and 24 figure-8 flights and 23 of 24 split-S flights, as the published
 policies do on v6. The split-S row is its policy retrained the same way, up to iteration 2,200 like the published
-checkpoint. Each is one training run.
+checkpoint. Each is one training run. Traces of the climb and dive show where the gain comes from. After a wrong start
+the published policy loses sight of the gates and v6 changes its mind at a median of 3.0 s, while the retrained policy
+keeps them in view and v6 puts the start right at a median of 1.2 s.
 
 ```bash
 P=runs/percep/policy/train/est_rand_v5/ckpt_latest.pkl

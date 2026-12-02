@@ -1,0 +1,569 @@
+{
+ "mode": "run",
+ "policy": "runs/percep/policy/train/est_rand_v5/ckpt_latest.pkl",
+ "source": "detector",
+ "cond": "x1",
+ "thr": 0.3,
+ "detector": "runs/percep/detector/E_amd/ckpt_best.pkl",
+ "block": "sprint_hairpin",
+ "batch": 2048,
+ "seed": 7020,
+ "idx": [
+  0,
+  256
+ ],
+ "flights": 256,
+ "steps": 369528,
+ "known_start": false,
+ "est": {
+  "conf_min": 0.3,
+  "q_min": 0.05,
+  "refine_iters": 2,
+  "sig_acc": 1.0,
+  "sig_rot": 0.02,
+  "sig_px": 1.5,
+  "r_floor": 0.02,
+  "sig_v0": 2.0,
+  "sig_tilt0": 0.2,
+  "sig_tilt_rw": 0.02,
+  "chi2_gate": 16.0,
+  "alpha_yaw": 0.3,
+  "kp_tilt": 0.05,
+  "ki_bias": 0.003,
+  "tilt_range": 4.0,
+  "mem_steps": 100,
+  "tau0": 0.3,
+  "tau_range": 0.08,
+  "tau_place": 0.9,
+  "tau_place_range": 0.0,
+  "place_gain": 0.5,
+  "kappa_yaw": 1.0,
+  "place_mem_w": 0.3,
+  "rescue_tol0": 1.5,
+  "rescue_tol_range": 0.2,
+  "rescue_after_next": false,
+  "reloc_margin": 1.0,
+  "reloc_steps": 10,
+  "neg_weight": 0.4,
+  "neg_range": 6.0,
+  "pass_window": 0.5,
+  "geo_margin": 1.0,
+  "geo_steps": 15,
+  "geo_past_dz": Infinity,
+  "size_range": "edge_px",
+  "anchor_range": 0.0,
+  "reloc_evidence": 0.0,
+  "pass_dir": false,
+  "dir_weight": 1.0,
+  "scur_rigid": false,
+  "order_weight": 0.0,
+  "fit_weight": 0.0,
+  "tilt_fast": false,
+  "tilt_full_near": 1.5,
+  "tilt_full_far": 2.5,
+  "tilt_full_frames": 0,
+  "sig_tilt_m": 0.03,
+  "next_seen_weight": 0.0,
+  "stall_steps": 0,
+  "stall_speed": 0.7,
+  "stall_slack": 0.6,
+  "entry_weight": 0.0,
+  "entry_range": 3.0
+ },
+ "scene_seed": null,
+ "wall_s": 279.2,
+ "flights_per_s": 0.9169622720769479,
+ "episodes": 256,
+ "frac_3_laps": 0.9453125,
+ "frac_1_lap": 0.953125,
+ "frac_full_episode_no_crash": 0.9453125,
+ "gates_per_episode_mean": 29.47265625,
+ "gates_per_episode_median": 31.0,
+ "laps_per_episode_mean": 4.625,
+ "crash_rate": 0.0546875,
+ "crash_rate_by_cause": {
+  "gate_crash": 0.02734375,
+  "ground": 0.0234375,
+  "out_of_bounds": 0.00390625
+ },
+ "crashes_per_gate_attempt": 0.0018520968382061118,
+ "crashes_per_flight_minute": 0.11365850490355264,
+ "flight_minutes": 123.176,
+ "episode_length_s_mean": 28.869375,
+ "lap_time_s": {
+  "flying_mean": 5.6514739629302735,
+  "flying_median": 5.62,
+  "flying_best": 5.0000000000000036,
+  "flying_worst": 12.42,
+  "first_lap_from_spawn_mean": 5.975245901639345,
+  "n_flying_laps": 1133
+ },
+ "per_target_gate": {
+  "crash_share": [
+   0.2143,
+   0.0,
+   0.3571,
+   0.1429,
+   0.2143,
+   0.0714
+  ],
+  "in_fov_frac": [
+   0.982,
+   0.9922,
+   0.9624,
+   0.9849,
+   0.9916,
+   0.998
+  ],
+  "speed_mean": [
+   3.6466,
+   4.0766,
+   3.7384,
+   3.4545,
+   3.7672,
+   3.9578
+  ]
+ },
+ "speed_m_s": {
+  "mean": 3.825032949447632,
+  "p95": 4.394741535186768,
+  "max": 6.601142406463623
+ },
+ "gate_in_fov_frac": 0.9882255201229677,
+ "after_gate_pass": {
+  "passes": 7545,
+  "frac_next_gate_out_of_view_within_0.5s": 0.026242544731610338,
+  "out_of_view_steps_mean": 0.051159708416169646,
+  "out_of_view_steps_p95": 0.0
+ },
+ "body_rate_rad_s": {
+  "abs_mean_xyz": [
+   1.1724,
+   0.6079,
+   0.8898
+  ],
+  "abs_p99_xyz": [
+   4.918,
+   2.8184,
+   2.332
+  ],
+  "abs_max_xyz": [
+   10.6172,
+   7.5508,
+   4.0781
+  ],
+  "norm_mean": 1.7736815214157104
+ },
+ "action": {
+  "order": [
+   "thrust",
+   "roll_rate",
+   "pitch_rate",
+   "yaw_rate"
+  ],
+  "mean": [
+   0.2723,
+   0.0338,
+   -0.0531,
+   -0.1701
+  ],
+  "abs_change_mean": [
+   0.0454,
+   0.0167,
+   0.0099,
+   0.0132
+  ],
+  "abs_change_p99": [
+   0.3098,
+   0.1258,
+   0.0836,
+   0.096
+  ],
+  "frac_change_gt_0.5": [
+   0.002,
+   0.0003,
+   0.0002,
+   0.0001
+  ],
+  "frac_saturated_gt_0.98": [
+   0.032,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "frac_zigzag_gt_0.2": [
+   0.0005,
+   0.0004,
+   0.0004,
+   0.0002
+  ]
+ },
+ "reward_per_step_mean": 0.07874377071857452,
+ "perception": {
+  "wrong_next_step_frac": 0.023611201316273735,
+  "wrong_next_events": 107,
+  "wrong_next_events_per_flight_minute": 0.8686757160485808,
+  "wrong_next_event_len_s_median": 0.88,
+  "next_pose_wrong_step_frac": 0.013252040440778507,
+  "next_pose_wrong_runs_per_flight_minute": 0.6981879586932519,
+  "next_pose_wrong_run_s": {
+   "p50": 0.28,
+   "p90": 2.48
+  },
+  "next_pose_wrong_runs_ending_in_crash_frac": 0.13953488372093023,
+  "first_lock_s": {
+   "p50": 0.0,
+   "p90": 0.0,
+   "never_frac": 0.0
+  },
+  "wrong_next_by_cause": {
+   "start": {
+    "runs": 86,
+    "frac_of_runs": 0.8037383177570093,
+    "per_flight_minute": 0.6981879586932519,
+    "frac_of_flight_time": 0.016356000086596958,
+    "len_s": {
+     "p50": 1.0,
+     "p90": 1.83
+    },
+    "ending_in_crash_frac": 0.023255813953488372
+   },
+   "after_pass": {
+    "runs": 19,
+    "frac_of_runs": 0.17757009345794392,
+    "per_flight_minute": 0.15425082808339285,
+    "frac_of_flight_time": 0.005195817367019549,
+    "len_s": {
+     "p50": 0.88,
+     "p90": 5.5440000000000005
+    },
+    "ending_in_crash_frac": 0.2631578947368421
+   },
+   "after_unseen": {
+    "runs": 1,
+    "frac_of_runs": 0.009345794392523364,
+    "per_flight_minute": 0.008118464635968046,
+    "frac_of_flight_time": 8.118464635968044e-06,
+    "len_s": {
+     "p50": 0.06,
+     "p90": 0.06
+    },
+    "ending_in_crash_frac": 0.0
+   },
+   "steady": {
+    "runs": 1,
+    "frac_of_runs": 0.009345794392523364,
+    "per_flight_minute": 0.008118464635968046,
+    "frac_of_flight_time": 1.894308415059211e-05,
+    "len_s": {
+     "p50": 0.14,
+     "p90": 0.14
+    },
+    "ending_in_crash_frac": 1.0
+   }
+  },
+  "next_pose_wrong_by_cause": {
+   "start": {
+    "runs": 24,
+    "frac_of_runs": 0.27906976744186046,
+    "per_flight_minute": 0.1948431512632331,
+    "frac_of_flight_time": 0.002154099283410188,
+    "len_s": {
+     "p50": 0.28,
+     "p90": 1.5739999999999994
+    },
+    "ending_in_crash_frac": 0.125
+   },
+   "after_pass": {
+    "runs": 60,
+    "frac_of_runs": 0.6976744186046512,
+    "per_flight_minute": 0.48710787815808276,
+    "frac_of_flight_time": 0.00819694312744907,
+    "len_s": {
+     "p50": 0.27,
+     "p90": 3.536000000000003
+    },
+    "ending_in_crash_frac": 0.15
+   },
+   "after_unseen": {
+    "runs": 1,
+    "frac_of_runs": 0.011627906976744186,
+    "per_flight_minute": 0.008118464635968046,
+    "frac_of_flight_time": 8.118464635968044e-06,
+    "len_s": {
+     "p50": 0.06,
+     "p90": 0.06
+    },
+    "ending_in_crash_frac": 0.0
+   },
+   "steady": {
+    "runs": 1,
+    "frac_of_runs": 0.011627906976744186,
+    "per_flight_minute": 0.008118464635968046,
+    "frac_of_flight_time": 1.082461951462406e-05,
+    "len_s": {
+     "p50": 0.08,
+     "p90": 0.08
+    },
+    "ending_in_crash_frac": 0.0
+   }
+  },
+  "crash_analysis": {
+   "n": 14,
+   "wrong_next_at_crash_frac": 0.35714285714285715,
+   "next_pose_wrong_within_0.5s_before_crash_frac": 0.8571428571428571,
+   "next_gate_unseen_over_0.2s_at_crash_frac": 0.21428571428571427,
+   "dist_to_true_next_gate_m": {
+    "p25": 0.647,
+    "p50": 2.381,
+    "p75": 3.987
+   },
+   "time_s": {
+    "p25": 2.95,
+    "p50": 4.65,
+    "p75": 12.88
+   },
+   "true_next_gate_in_fov_frac": 0.35714285714285715,
+   "frac_within_0.5m_of_next_gate": 0.2857142857142857,
+   "frac_in_first_2s": 0.14285714285714285,
+   "causes": {
+    "wrong_belief": 12,
+    "gate_hit_belief_right": 1,
+    "other_belief_right": 1,
+    "wrong_belief_by_outcome": {
+     "gate": 6,
+     "ground": 5,
+     "oob": 1
+    },
+    "per_episode": {
+     "wrong_belief": 0.046875,
+     "gate_hit_belief_right": 0.00390625,
+     "other_belief_right": 0.00390625
+    }
+   },
+   "wrong_belief_chance_level": {
+    "all_steps": 0.08759170320107511,
+    "within_1m_of_next_gate": 0.042065027695576296
+   }
+  }
+ },
+ "det_stats": {
+  "frames": 369272,
+  "gates_visible_per_frame": 2.5571529929157912,
+  "visible_gate_miss_frac": 0.05656660859803975,
+  "false_det_per_frame": 0.01548181286423016,
+  "frames_with_false_det_frac": 0.014111549210338178,
+  "duplicate_det_per_frame": 0.0006986719816287181,
+  "next_visible_frac": 0.9319715548430425,
+  "next_detected_frac_when_visible": 0.9914398040395059,
+  "next_err_px": {
+   "p50": 0.081,
+   "p90": 0.2668,
+   "p99": 2.875,
+   "n": 341205
+  },
+  "next_err_px_mean": 0.19747626781463623,
+  "next_order_flip_frac": 0.0027314957283744376,
+  "next_by_condition": {
+   "0-2m": {
+    "share_of_visible_frames": 0.5527806108365223,
+    "detected_frac": 0.9855550883095038,
+    "err_px": {
+     "p50": 0.1091,
+     "p90": 0.52,
+     "n": 187492
+    }
+   },
+   "2-4m": {
+    "share_of_visible_frames": 0.31990318203346785,
+    "detected_frac": 0.9983468822380671,
+    "err_px": {
+     "p50": 0.0616,
+     "p90": 0.1147,
+     "n": 109913
+    }
+   },
+   "4-8m": {
+    "share_of_visible_frames": 0.1272261303904391,
+    "detected_frac": 0.999657416923604,
+    "err_px": {
+     "p50": 0.0592,
+     "p90": 0.0989,
+     "n": 43770
+    }
+   },
+   "8-12m": {
+    "share_of_visible_frames": 9.007673957071169e-05,
+    "detected_frac": 0.967741935483871,
+    "err_px": {
+     "p50": 0.7297,
+     "p90": 0.9099,
+     "n": 30
+    }
+   },
+   "partial(<4 corners in image)": {
+    "share_of_visible_frames": 0.052125375198677326,
+    "detected_frac": 0.8975974134567144,
+    "err_px": {
+     "p50": 1.063,
+     "p90": 4.2773,
+     "n": 16102
+    }
+   },
+   "edge-on(>70deg)": {
+    "share_of_visible_frames": 0.0009152959020894898,
+    "detected_frac": 0.926984126984127,
+    "err_px": {
+     "p50": 0.7776,
+     "p90": 1.4924,
+     "n": 292
+    }
+   },
+   "occluded>=0.3": {
+    "share_of_visible_frames": 0.00021502189445911824,
+    "detected_frac": 0.7432432432432432,
+    "err_px": {
+     "p50": 0.8242,
+     "p90": 1.6311,
+     "n": 55
+    }
+   },
+   "full_view_head_on(<45deg,4 in)": {
+    "share_of_visible_frames": 0.8682816554361312,
+    "detected_frac": 0.9966735827588514,
+    "err_px": {
+     "p50": 0.0786,
+     "p90": 0.188,
+     "n": 297826
+    }
+   }
+  },
+  "next_p_miss_after_miss": 0.5500400320256205,
+  "next_p_miss_after_hit": 0.006719154015465349,
+  "next_miss_runs": {
+   "n": 2247,
+   "per_flight_minute": 18.25483654325267,
+   "len_frames": {
+    "p50": 1.0,
+    "p90": 2.0,
+    "p99": 5.0,
+    "n": 2247
+   },
+   "max": 19
+  },
+  "next_view": {
+   "dist_m": {
+    "p10": 0.5649,
+    "p50": 1.8184,
+    "p90": 4.1914,
+    "n": 344151
+   },
+   "angle_deg": {
+    "p50": 23.0312,
+    "p90": 43.4062,
+    "p99": 57.25,
+    "n": 344151
+   },
+   "partial_frac": 0.052125375198677326,
+   "edge_on_frac": 0.0009152959020894898,
+   "occluded_frac": 0.00021502189445911824
+  },
+  "flight_state": {
+   "speed_m_s": {
+    "p50": 3.9892,
+    "p90": 4.3113,
+    "n": 369528
+   },
+   "body_rate_rad_s": {
+    "p50": 1.66,
+    "p90": 3.0987,
+    "p99": 5.138,
+    "n": 369528
+   }
+  }
+ },
+ "crash_diag": {
+  "n_crashes": 14,
+  "window_s": 0.5,
+  "time_hist": {
+   "edges_s": [
+    0,
+    1,
+    2,
+    3,
+    5,
+    10,
+    20,
+    30.01
+   ],
+   "count": [
+    2,
+    0,
+    2,
+    4,
+    2,
+    1,
+    3
+   ]
+  },
+  "time_s": {
+   "p25": 2.945,
+   "p50": 4.65,
+   "p75": 12.88,
+   "n": 14
+  },
+  "within_1s_after_a_gate_pass_frac": 0.21428571428571427,
+  "before_first_gate_pass_frac": 0.2857142857142857,
+  "outcome": {
+   "gate": 7,
+   "ground": 6,
+   "oob": 1
+  },
+  "preceded_by": {
+   "next_gate_miss_while_visible": {
+    "crash_frac": 0.2857142857142857,
+    "chance_all_steps": 0.14897676407389165
+   },
+   "next_gate_miss_burst>=3": {
+    "crash_frac": 0.07142857142857142,
+    "chance_all_steps": 0.013444686804830129
+   },
+   "false_detection": {
+    "crash_frac": 0.5,
+    "chance_all_steps": 0.2690642303133305
+   },
+   "next_corner_err>2px": {
+    "crash_frac": 0.42857142857142855,
+    "chance_all_steps": 0.30479765313357543
+   },
+   "next_partial_view(<4 corners)": {
+    "crash_frac": 0.6428571428571429,
+    "chance_all_steps": 0.5548098312919132
+   },
+   "next_edge_on(>70deg)": {
+    "crash_frac": 0.07142857142857142,
+    "chance_all_steps": 0.0017347109987713592
+   },
+   "next_occluded>=0.3": {
+    "crash_frac": 0.0,
+    "chance_all_steps": 0.0008849461725401474
+   },
+   "next_gate_not_visible": {
+    "crash_frac": 0.8571428571428571,
+    "chance_all_steps": 0.5692585395952522
+   },
+   "next_pose_wrong": {
+    "crash_frac": 0.8571428571428571,
+    "chance_all_steps": 0.08726868264801875
+   }
+  },
+  "classes": {
+   "wrong_belief_with_detector_error": 8,
+   "wrong_belief_no_detector_error": 4,
+   "belief_right_gate_hit": 1,
+   "belief_right_ground_or_oob": 1,
+   "belief_right_with_detector_error": 2
+  }
+ },
+ "student_lap_time_s": 5.643528830313015
+}

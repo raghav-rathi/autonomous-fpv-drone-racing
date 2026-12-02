@@ -685,6 +685,21 @@ def retrained(D) -> str:
                      f"against {pct(b['a_3laps'])}"
                      + (", neither difference beyond chance. " if chance else f", {p_text(a['p_mcnemar'])} and {p_text(b['p_mcnemar'])}. ")
                      + f"Its laps take {abs(lap_s):.1f}% {'longer' if lap_s > 0 else 'less time'}.{su_txt}</p>")  # fmt: skip
+    how_txt, dp = "I have not traced how it does it.", D.opt("results/exp/diag_policy/climb_dive_x1_pair.json")
+    if dp:
+        w = dp["lost_by_a"]  # the flights only the retrained policy completes
+        pub, ret = w["published"], w["retrained"]
+        how_txt = (f"Traces show how. On {dp['flights']} flights of the climb and dive alone, both policies on v6, the retrained "
+                   f"policy completes {dp['three_laps']['retrained']} and the published one {dp['three_laps']['published']}. In "
+                   + (f"the {w['n']} flights only the retrained policy completes, both start with the wrong next gate, so the "
+                      "difference comes after the start." if pub["wrong_at_start"] == ret["wrong_at_start"] == w["n"] else
+                      f"the {w['n']} flights only the retrained policy completes, {pub['wrong_at_start']} start with the wrong next "
+                      f"gate for the published policy and {ret['wrong_at_start']} for the retrained one.")
+                   + f" The published policy then loses sight of the course. It sees {pub['in_view'][0]:.1f} gates per frame in the "
+                   f"first half second and {pub['in_view'][-1]:.1f} between 2.5 and 3 s, and v6 first changes its mind at a median of "
+                   f"{pub['first_change_s']:.1f} s, too late in {pub['never_right']} of the {w['n']}. The retrained policy keeps "
+                   f"about {round(min(x for x in ret['in_view'] if x is not None))} gates in view through those three seconds, and "
+                   f"v6 puts the index right at a median of {ret['right_again_s'][1]:.1f} s.")  # fmt: skip
     return f"""
 <p>The published policy learned to fly on the published estimator, so some of what it does may suit that estimator's
 errors. I trained the general policy again on v6 with the published recipe. The arguments stored with the published
@@ -702,8 +717,9 @@ The gain is not spread evenly.</p>
 <p>The climb and dive goes from {pct(cd["a_3laps"])} to {pct(cd["b_3laps"])}, close to the
 {pct(kn["climb_dive"]["b_3laps"])} that an announced start gate gives v6, and with exact corners the retrained policy
 completes {n3(cdp, "b"):,} of {cdp["flights"]:,} flights there. A policy that learned on v6 copes with the start that no
-estimator rule could resolve. I have not traced how it does it.{f" It also gains on {names(better)}." if better else ""}
+estimator rule could resolve.{"" if dp else " " + how_txt}{f" It also gains on {names(better)}." if better else ""}
 {worse_txt} Its laps take {abs(lap):.1f}% {"longer" if lap > 0 else "less time"} on average.</p>
+{f"<p>{how_txt}</p>" if dp else ""}
 {split_txt}
 <p>One training run is one sample. The published policies are one run each as well, so part of each difference may
 come from the run and not from the estimator.</p>
@@ -777,6 +793,7 @@ load test the owner asked for. This section is the account of that.</p>
 <li class="bad"><time>Nov 30, 01:22</time>Xid 79 on card 1, three and a half days after a restart on Nov 26. CUDA fails on both cards until the next reboot.</li>
 <li class="bad"><time>Nov 30, 15:21</time>At the owner's request I capped both cards at 300 W and loaded both at once. Card 1 fell off the bus after 67 seconds, drawing its capped 300 W at 64 °C. Card 0 ran on at 300 W.</li>
 <li><time>Nov 30, 16:16 to 16:36</time>After the owner worked on the cards, both ran under full load without a fault, 7.5 minutes at 300 W each and then 11.5 minutes with card 0 drawing up to 561 W and card 1 up to its 450 W limit.</li>
+<li><time>Dec 1, 18:44 to Dec 2, 13:21</time>My remaining runs, 18.6 hours on card 0, ended without a fault on either card. Card 1 carried another project's worker in that time, idle whenever I looked.</li>
 </ul>
 <h3>What I changed afterwards</h3>
 <ul>
@@ -786,7 +803,7 @@ load test the owner asked for. This section is the account of that.</p>
 <li>Queues stop at the first slice that fails.</li>
 <li>Jobs run at a lower priority than other people's work.</li>
 </ul>
-{callout("<p>Card 1 has logged the same fault 19 times between Aug 20 and Nov 30. A restart does not cure it. The card failed again 14 hours after the restart of Nov 24 and three and a half days after the one of Nov 26. In 16 of the 19 the driver marked card 0 as needing a reboot too, so one faulty card takes both out of service. The drop of Nov 30 came with both cards held at 300 W and the processor idle, far below the 1,600 W the power supply is rated for. That points at card 1, its power cable or its slot rather than at the supply. The runs after the owner's work on the cards are short, so I would still watch the kernel log for <code>Xid 79</code> before anyone relies on the machine for a long run. Apart from the owner's load tests I did not use card 1 again. On the morning of Nov 23 another user's job was running on it.</p>", "warn", "For whoever maintains the machine")}
+{callout("<p>Card 1 has logged the same fault 19 times between Aug 20 and Nov 30. A restart does not cure it. The card failed again 14 hours after the restart of Nov 24 and three and a half days after the one of Nov 26. In 16 of the 19 the driver marked card 0 as needing a reboot too, so one faulty card takes both out of service. The drop of Nov 30 came with both cards held at 300 W and the processor idle, far below the 1,600 W the power supply is rated for. That points at card 1, its power cable or its slot rather than at the supply. Since the owner's work on the cards there has been no fault, but card 1 has carried little load in that time, so I would still watch the kernel log for <code>Xid 79</code> when it next runs a long job. Apart from the owner's load tests I did not use card 1 again. On the morning of Nov 23 another user's job was running on it.</p>", "warn", "For whoever maintains the machine")}
 """
 
 

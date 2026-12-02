@@ -1,5 +1,5 @@
-"""Compare two belief traces of the same flights (scripts/diag_belief.py, two estimators): for the flights each one
-loses against the other, how the flight started and when the estimator put its list index right.
+"""Compare two belief traces of the same flights (scripts/diag_belief.py, two estimators or two policies): for the
+flights each one loses against the other, how the flight started and when the estimator put its list index right.
 
     python scripts/diag_pair.py A.npz B.npz --names "published estimator" v6 --out pair.json
 
@@ -13,6 +13,9 @@ For each direction (the flights A completes and B does not, and the reverse) and
   start               counts of "true next gate -> shown next gate" at 0.04 s, for the flights that start wrong
                       (gates numbered from G1, as on the failure sheets)
   one_gate_at_start   flights with one detected gate at 0.04 s; one_gate_start_at: their true next gate
+  first_change_s      median time of the estimator's first relock or next-gate jump
+  in_view             mean number of detected gates per frame in each half second of the first 3 s, while the flight lasts
+                      (also for all flights of each trace, at the top level)
 
 Times are steps of 0.02 s. Three laps = 18 gates, as in scripts/eval_est.py.
 """
@@ -55,12 +58,24 @@ def stats(z, idx: np.ndarray) -> dict:
     start = collections.Counter(f"G{z['target'][PROBE, e] + 1}->G{z['est_nxt'][PROBE, e] + 1}" for e in idx[w0])
     one = z["ndet"][PROBE, idx] == 1
     one_at = collections.Counter(f"G{z['target'][PROBE, e] + 1}" for e in idx[one])
+    change = np.array([_first(z["u_relock"][:, e] | z["u_geo_jump"][:, e]) for e in idx])
     return dict(
         wrong_at_start=int(w0.sum()), right_again_s=_q(right[right >= 0] * DT), never_right=int((right < 0).sum()),
         end_s=_q(end * DT), pass1_s=round(float(np.median(p1)) * DT, 2) if p1.size else None,
         pass2_s=round(float(np.median(p2)) * DT, 2) if p2.size else None, n_pass2=int(p2.size),
         start=dict(start.most_common()), one_gate_at_start=int(one.sum()), one_gate_start_at=dict(one_at.most_common()),
+        first_change_s=round(float(np.median(change[change >= 0])) * DT, 2) if (change >= 0).any() else None,
+        in_view=in_view(z, idx),
     )  # fmt: skip
+
+
+def in_view(z, idx: np.ndarray, window: int = 25, steps: int = 150) -> list[float | None]:
+    nd, al = z["ndet"][:steps, idx].astype(np.float32), z["alive"][:steps, idx]
+    out = []
+    for s in range(0, steps, window):
+        n = al[s : s + window].sum()
+        out.append(round(float((nd[s : s + window] * al[s : s + window]).sum() / n), 2) if n else None)
+    return out
 
 
 def direction(z_win, z_lose, names, layouts, per_layout) -> dict:
@@ -92,6 +107,7 @@ def main():
         a=args.a, b=args.b, names=[na, nb], flights=int(za["alive"].shape[1]),
         three_laps={na: int((za["passed"].sum(0) >= 18).sum()), nb: int((zb["passed"].sum(0) >= 18).sum())},
         wrong_at_start={na: int(za["wrong"][:START].any(0).sum()), nb: int(zb["wrong"][:START].any(0).sum())},
+        in_view={na: in_view(za, np.arange(za["alive"].shape[1])), nb: in_view(zb, np.arange(zb["alive"].shape[1]))},
         lost_by_b=direction(za, zb, (na, nb), layouts, per), lost_by_a=direction(zb, za, (nb, na), layouts, per),
     )  # fmt: skip
     Path(args.out).write_text(json.dumps(res, indent=1))

@@ -418,6 +418,14 @@ def policy(D) -> str:
     worst = min(x1, key=lambda n: x1[n]["gained"] - x1[n]["lost"])
     chart = sec_c.paired_fig(x1, "Three-lap rate on v6, published policy against the policy retrained on v6", lo=90,
                              names=("published policy", "retrained policy"))  # fmt: skip
+    why = ""
+    dp = D.opt("results/exp/diag_policy/climb_dive_x1_pair.json")
+    if dp and best == "climb_dive":
+        w = dp["lost_by_a"]
+        why = (f" Traces of the climb and dive show why. After a wrong start the published policy loses sight of the gates, "
+               f"{w['published']['in_view'][0]:.1f} in view per frame at first and {w['published']['in_view'][-1]:.1f} by the third "
+               f"second, and v6 changes its mind at a median of {w['published']['first_change_s']:.1f} s. The retrained policy keeps "
+               f"them in view, and v6 puts the start right at a median of {w['retrained']['right_again_s'][1]:.1f} s.")  # fmt: skip
     return f"""
 <p class="lede">Everything above uses the published policy. As a separate test I trained the policy again on v6 with the
 published recipe and flew the same flights.</p>
@@ -426,7 +434,7 @@ published recipe and flew the same flights.</p>
 <p>Over the seven track sets with the detector noise model the retrained policy wins {nx["gained"]} flights from the
 published policy on v6 and loses {nx["lost"]}, {sec_c.p_text(nx["p"])}. The {NAMES[best].lower()} goes from
 {pct(x1[best]["a_3laps"])} to {pct(x1[best]["b_3laps"])}, and the {NAMES[worst].lower()} the other way, from
-{pct(x1[worst]["a_3laps"])} to {pct(x1[worst]["b_3laps"])}.</p>
+{pct(x1[worst]["a_3laps"])} to {pct(x1[worst]["b_3laps"])}.{why}</p>
 """
 
 
@@ -486,7 +494,8 @@ read the code changes.</p>
 
 def timeline(D) -> str:
     return """
-<p class="lede">The work took two days on a shared workstation, with a night on a laptop in between.</p>
+<p class="lede">The first version took two days on a shared workstation, with a night on a laptop in between. The open
+points ran a week later.</p>
 <ul class="timeline">
 <li><time>Nov 22, daytime</time>A work folder on the server, the environment, the checkpoints. The teachers rerun and match. The published pipeline measured on 2,048 flights per track, and its failed flights traced step by step.</li>
 <li class="bad"><time>Nov 22, 16:27</time>One of the two graphics cards drops off the bus under my load. The reboot hangs and the server is unreachable until the next morning.</li>
@@ -498,6 +507,10 @@ def timeline(D) -> str:
 <li><time>Nov 23, 15:18 to 17:06</time>Every run on the v6 side repeated with the final preset.</li>
 <li><time>Nov 23, 17:27</time>The full report built. The tests pass on the laptop and on the server.</li>
 <li><time>Nov 23, evening</time>This page, from the same result files.</li>
+<li class="bad"><time>Nov 30, afternoon</time>At your request, load tests of both cards. Card 1 drops off the bus at 300 W per card. After you worked on the cards, both run 19 minutes at full load without a fault.</li>
+<li><time>Dec 1, 18:44 to 22:49</time>On card 0, a faster relock, traces of the flights v6 loses and of the split-S dive, and both policies trained again on v6 and flown at every level.</li>
+<li><time>Dec 1, 22:49 to Dec 2, 13:21</time>240 Unreal flights per track on both estimators, then the rest of the synthetic-renderer flights. No GPU fault in the 18.6 hours of runs.</li>
+<li><time>Dec 2, afternoon</time>Both pages rebuilt from the new result files.</li>
 </ul>
 """
 
@@ -516,7 +529,7 @@ P=runs/percep/policy/train/est_rand_v5/ckpt_latest.pkl
 python scripts/eval_est.py --policy $P --conditions x1 --out runs/exp/stage4/base
 python scripts/eval_est.py --policy $P --conditions x1 --out runs/exp/stage4/v6 --est v6
 python scripts/compare_runs.py runs/exp/stage4/base/eval_x1.json runs/exp/stage4/v6/eval_x1.json</code></pre>
-{callout("<p>Card 1 of the server has logged the same fault 19 times between Aug 20 and Nov 30, four of them after Nov 22. One of those came in a load test at 300 W per card, far below what the power supply is rated for, which points at the card, its cable or its slot. In 16 of the 19 card 0 needed a reboot too. After the owner worked on the cards on Nov 30 they ran 19 minutes at full load without a fault, which is too short to call it fixed.</p>", "warn", "One thing that is not about the code")}
+{callout("<p>Card 1 of the server has logged the same fault 19 times between Aug 20 and Nov 30, four of them after Nov 22. One of those came in a load test at 300 W per card, far below what the power supply is rated for, which points at the card, its cable or its slot. In 16 of the 19 card 0 needed a reboot too. Since the owner worked on the cards on Nov 30 there has been no fault, through 19 minutes of full load on both cards and 18.6 hours of my runs on card 0, but card 1 has carried little load in that time.</p>", "warn", "One thing that is not about the code")}
 """
 
 
