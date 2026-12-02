@@ -1,0 +1,41 @@
+name: Pages
+
+# The project page: docs/ plus the two report pages and their PDFs from fpv-improvements/report/out/.
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/**
+      - fpv-improvements/report/out/**
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble the site
+        run: |
+          mkdir _site
+          cp -R docs/. _site/
+          cp fpv-improvements/report/out/fpv-racing-comparison.html fpv-improvements/report/out/fpv-racing-comparison.pdf _site/
+          cp fpv-improvements/report/out/fpv-racing-report.html fpv-improvements/report/out/fpv-racing-report.pdf _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
