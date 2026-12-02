@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autonomous FPV drone racing with reinforcement learning and computer vision</title>
+<meta name="description" content="A camera-only racing drone in simulation, with a gate detector, a state estimator and a PPO policy in JAX and Unreal Engine 5. Estimator v6 cuts failed races from 10.7% to 1.4% over 14,336 flights.">
+<link rel="canonical" href="https://raghav-rathi.github.io/autonomous-fpv-drone-racing/">
+<meta name="theme-color" content="#0f1116">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="autonomous-fpv-drone-racing">
+<meta property="og:title" content="Autonomous FPV drone racing with reinforcement learning and computer vision">
+<meta property="og:description" content="A camera-only racing drone in simulation. Estimator v6 cuts failed races from 10.7% to 1.4% over 14,336 flights, with the same detector and policy networks.">
+<meta property="og:url" content="https://raghav-rathi.github.io/autonomous-fpv-drone-racing/">
+<meta property="og:image" content="https://raghav-rathi.github.io/autonomous-fpv-drone-racing/media/social_preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Autonomous FPV drone racing: flights without three laps 10.7% to 1.4%">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='5' width='22' height='22' rx='3' fill='none' stroke='%23e45cc0' stroke-width='4'/%3E%3C/svg%3E">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "Autonomous FPV drone racing with reinforcement learning and computer vision",
+  "description": "A quadrotor races through gates using only its forward camera and an IMU: a gate detector CNN, a state estimator and a PPO policy, simulated with Crazyflow in JAX and Unreal Engine 5. Estimator v6 cuts the flights that miss three laps from 10.7% to 1.4% over 14,336 simulated flights.",
+  "codeRepository": "https://github.com/raghav-rathi/autonomous-fpv-drone-racing",
+  "url": "https://raghav-rathi.github.io/autonomous-fpv-drone-racing/",
+  "programmingLanguage": "Python",
+  "license": "https://opensource.org/licenses/MIT",
+  "author": {"@type": "Person", "name": "Raghav Rathi", "url": "https://github.com/raghav-rathi"},
+  "keywords": ["autonomous drone racing", "FPV", "quadrotor", "reinforcement learning", "PPO", "gate detection", "state estimation", "computer vision", "JAX", "Unreal Engine"]
+}
+</script>
+<style>
+:root {
+  --bg: #0f1116; --surface: #171a21; --ink: #ebe9e4; --text: #d6d3cc; --muted: #979dab; --line: #272c37;
+  --accent: #e45cc0; --old: #8a919e;
+  --serif: "Charter", "Bitstream Charter", "Iowan Old Style", "Sitka Text", Cambria, Georgia, serif;
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); color: var(--ink); font: 16px/1.6 var(--sans); -webkit-text-size-adjust: 100%; }
+body { margin: 0; }
+a { color: var(--accent); }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+.hero { padding: 72px 0 40px; background: radial-gradient(1100px 480px at 75% -10%, rgba(228, 92, 192, 0.16), transparent 60%); }
+.eyebrow { text-transform: uppercase; letter-spacing: 0.14em; font-size: 12px; color: var(--muted); margin: 0 0 14px; }
+h1 { font: 600 clamp(32px, 5vw, 54px)/1.08 var(--serif); margin: 0 0 18px; max-width: 20ch; letter-spacing: -0.01em; }
+.lead { font-size: 19px; color: var(--text); max-width: 64ch; margin: 0 0 26px; }
+.lead b { color: var(--ink); }
+.cta { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 36px; }
+.btn { display: inline-block; padding: 10px 16px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink);
+  text-decoration: none; font-weight: 500; font-size: 15px; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #18060f; }
+figure { margin: 0; }
+video { display: block; width: 100%; height: auto; border-radius: 12px; background: #000; }
+figcaption { color: var(--muted); font-size: 14px; margin-top: 10px; }
+figcaption b { color: var(--ink); }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 8px 0 64px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+.stat .k { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11.5px; color: var(--muted); margin: 0 0 8px; }
+.stat .v { font: 600 30px/1.15 var(--serif); margin: 0 0 8px; }
+.stat .v s { color: var(--old); font-size: 18px; margin-right: 6px; }
+.stat .v span { font: 500 15px var(--sans); color: var(--muted); }
+.stat .d { font-size: 14px; color: var(--muted); margin: 0; }
+section { margin: 0 0 72px; }
+h2 { font: 600 30px/1.2 var(--serif); margin: 0 0 12px; }
+h3 { font: 600 20px/1.3 var(--serif); margin: 0 0 6px; }
+section > p, ul.plain { max-width: 72ch; color: var(--text); }
+ul.plain { padding-left: 20px; }
+ul.plain li { margin: 6px 0; }
+.grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 26px; margin-top: 22px; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; margin: 18px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; background: var(--surface); }
+tr:last-child td { border-bottom: 0; }
+td.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.was { color: var(--old); }
+td.now { color: var(--accent); font-weight: 600; }
+.chart { max-width: 788px; margin: 26px auto 0; }
+.chart img { display: block; width: 100%; height: auto; border-radius: 12px; }
+.pipe { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 18px 0 22px; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.box.changed { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.box .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.box.changed .k { color: var(--accent); }
+.box .t { font-weight: 600; margin: 4px 0 2px; }
+.box .s { font-size: 13.5px; color: var(--muted); }
+pre { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; overflow-x: auto;
+  font: 13.5px/1.6 var(--mono); color: var(--text); }
+code { font-family: var(--mono); font-size: 0.92em; }
+.reports { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 18px; }
+.report { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+.report h3 a { color: var(--ink); text-decoration: none; }
+.report h3 a:hover { color: var(--accent); }
+.report p { margin: 0 0 12px; color: var(--muted); font-size: 14.5px; }
+.report .links a { margin-right: 16px; font-size: 14px; }
+footer { border-top: 1px solid var(--line); padding: 24px 0 40px; color: var(--muted); font-size: 14px; }
+@media (max-width: 860px) {
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .pipe, .grid, .reports { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .stats { grid-template-columns: 1fr; }
+  .hero { padding-top: 48px; }
+}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Reinforcement learning, computer vision, simulation</p>
+    <h1>Autonomous FPV drone racing with reinforcement learning and computer vision</h1>
+    <p class="lead">A quadrotor races through gates using only its forward camera and an IMU. Estimator v6, ten fixes to
+    the written state estimator, cuts the flights that miss three laps from <b>10.7%</b> to <b>1.4%</b> over the same
+    14,336 simulated flights. The detector and policy networks stay the same.</p>
+    <nav class="cta">
+      <a class="btn primary" href="fpv-racing-comparison.html">Side-by-side comparison</a>
+      <a class="btn" href="fpv-racing-report.html">Full report</a>
+      <a class="btn" href="https://github.com/raghav-rathi/autonomous-fpv-drone-racing">Code on GitHub</a>
+    </nav>
+    <figure>
+      <video data-autoplay muted loop playsinline controls preload="auto" width="770" height="434" poster="media/figure8_0.jpg"
+             aria-label="Figure-8 flight 0 in Unreal Engine 5 on both estimators">
+        <source src="media/figure8_0.mp4" type="video/mp4">
+      </video>
+      <figcaption><b>One figure-8 flight in Unreal Engine 5, flown twice by the same networks.</b> Left, the published
+      state estimator: the drone steers for the wrong gate and crashes into it after 2.2 s. Right, v6: 25 gates in
+      30 s.</figcaption>
+    </figure>
+  </div>
+</header>
+
+<main class="wrap">
+<section class="stats" aria-label="Headline results">
+  <div class="stat"><p class="k">Flights that miss three laps</p><p class="v"><s>10.7%</s>1.4%</p>
+    <p class="d">14,336 flights with the detector noise model. v6 wins 1,477 and loses 146.</p></div>
+  <div class="stat"><p class="k">Three laps, real detector</p><p class="v"><s>92.8%</s>98.7%</p>
+    <p class="d">2,048 unseen random tracks, every frame rendered.</p></div>
+  <div class="stat"><p class="k">Three laps in Unreal Engine 5</p><p class="v"><s>412</s>476 <span>of 480</span></p>
+    <p class="d">Slalom and figure-8. All 240 figure-8 flights finish on v6.</p></div>
+  <div class="stat"><p class="k">Cost per frame</p><p class="v">1.72 ms</p>
+    <p class="d">Detector, estimator and policy on an RTX 4090, against 1.74 ms before and a 20 ms control step.</p></div>
+</section>
+
+<section id="videos">
+  <h2>The same flight, twice</h2>
+  <p>Each clip is one flight in Unreal Engine 5 with the same start, track and random seed, flown once on the published
+  estimator, on the left, and once on v6, on the right. The top row is the pilot's camera, the frame the detector gets.
+  The bottom row is a chase view with the true next gate in green.</p>
+  <div class="grid">
+    <figure>
+      <video data-autoplay muted loop playsinline controls preload="metadata" width="770" height="434" poster="media/split_s_13.jpg"
+             aria-label="Split-S flight 13 in Unreal Engine 5 on both estimators"><source src="media/split_s_13.mp4" type="video/mp4"></video>
+      <figcaption><b>Split-S, flight 13, flown by its own policy.</b> The published estimator flies away from its next
+      gate and leaves the arena after 3.7 s. v6 passes 41 gates in 30 s, upside down through each dive.</figcaption>
+    </figure>
+    <figure>
+      <video data-autoplay muted loop playsinline controls preload="metadata" width="770" height="434" poster="media/slalom_0.jpg"
+             aria-label="Slalom flight 0 in Unreal Engine 5 on both estimators"><source src="media/slalom_0.mp4" type="video/mp4"></video>
+      <figcaption><b>Slalom, flight 0.</b> The published estimator never sets off and hovers in front of the first gate
+      for 30 s. v6 passes 26 gates.</figcaption>
+    </figure>
+    <figure>
+      <video data-autoplay muted loop playsinline controls preload="metadata" width="770" height="434" poster="media/slalom_17.jpg"
+             aria-label="Slalom flight 17 in Unreal Engine 5 on both estimators"><source src="media/slalom_17.mp4" type="video/mp4"></video>
+      <figcaption><b>Slalom, flight 17.</b> Both pass the first five gates together. Then the published estimator loses
+      its place in the course and passes no other gate in its 30 s. v6 passes 26.</figcaption>
+    </figure>
+    <figure>
+      <video data-autoplay muted loop playsinline controls preload="metadata" width="770" height="434" poster="media/figure8_0.jpg"
+             aria-label="Figure-8 flight 0 in Unreal Engine 5 on both estimators"><source src="media/figure8_0.mp4" type="video/mp4"></video>
+      <figcaption><b>Figure-8, flight 0.</b> The published estimator passes the first gate, then steers for a gate that is
+      not next and crashes into it after 2.2 s. v6 passes 25 gates in 30 s.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <p>Every row flies the same flights twice, once on the published estimator and once on v6, so each flight is its own
+  control. The p-values are exact McNemar tests on the flights that changed.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Test</th><th>Flights</th><th>Published</th><th>v6</th><th>Won / lost</th></tr></thead>
+    <tbody>
+      <tr><td>Detector noise model, seven track sets, flights that miss three laps</td><td class="n">14,336</td><td class="n was">10.7%</td><td class="n now">1.4%</td><td class="n">1,477 / 146</td></tr>
+      <tr><td>Real detector on rendered frames, unseen random tracks, three laps</td><td class="n">2,048</td><td class="n was">92.8%</td><td class="n now">98.7%</td><td class="n">133 / 12</td></tr>
+      <tr><td>Real detector on rendered frames, six named tracks, three laps</td><td class="n">3,072</td><td class="n was">92.7%</td><td class="n now">98.8%</td><td class="n">219 / 32</td></tr>
+      <tr><td>Real detector in Unreal Engine 5, slalom and figure-8, three laps</td><td class="n">480</td><td class="n was">412</td><td class="n now">476</td><td class="n">68 / 4</td></tr>
+      <tr><td>Real detector in Unreal Engine 5, split-S with its own policy, three laps</td><td class="n">264</td><td class="n was">248</td><td class="n now">255</td><td class="n">13 / 6</td></tr>
+    </tbody>
+  </table></div>
+  <p>The hardest tracks gain the most. With the detector noise model the figure-8 goes from 80.1% to 99.1% of flights
+  finished and the slalom from 79.2% to 98.3%. In Unreal, v6 finishes all 240 figure-8 flights. The split-S result is
+  within chance, p = 0.17.</p>
+  <figure class="chart">
+    <img src="media/chart_levels_dark.png" width="788" height="839" loading="lazy"
+         alt="Three-lap rate of the published estimator and v6 with 95% intervals, for every track set at three test levels.">
+    <figcaption><b>Three laps completed, published estimator in grey against v6 in magenta, with 95% intervals.</b> Each
+    row is one set of flights flown on both. A diamond marks the number the original README gives for that test.</figcaption>
+  </figure>
+</section>
+
+<section id="how">
+  <h2>How it works</h2>
+  <div class="pipe">
+    <div class="box"><div class="k">Input</div><div class="t">Camera frame</div><div class="s">320 by 180 pixels, 50 times a second.</div></div>
+    <div class="box"><div class="k">CNN, unchanged</div><div class="t">Gate detector</div><div class="s">Four corners for each gate in view.</div></div>
+    <div class="box changed"><div class="k">Written code, changed</div><div class="t">Geometry</div><div class="s">Corners to range and heading.</div></div>
+    <div class="box changed"><div class="k">Written code, changed</div><div class="t">State estimator</div><div class="s">Which gate is next, speed and tilt.</div></div>
+    <div class="box"><div class="k">PPO, unchanged</div><div class="t">Flight policy</div><div class="s">Thrust and three body rates.</div></div>
+  </div>
+  <p>The flights the published pipeline loses are lost in the written estimator, not in the networks. The estimator has
+  to decide which gate of the course the camera is looking at. When it gets that wrong, the policy flies a clean line to
+  the wrong gate. On the figure-8 with exact gate corners, the policy was shown its next gate in the wrong place before
+  192 of 206 crashes. v6 changes how the estimator measures gates and how it decides.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Fix</th><th>Published estimator</th><th>v6</th></tr></thead>
+    <tbody>
+      <tr><td><b>Range from angles</b></td><td class="was">The range of a far gate came from its longest edge in pixels. That reads a gate near the image border too near.</td><td>The range comes from the angle between the rays through two corners.</td></tr>
+      <tr><td><b>Tilt in the first frames</b></td><td class="was">The estimator started level and corrected its tilt with a gain of 0.05 per frame.</td><td>The first 20 tilt measurements take the whole up vector of a near gate and are averaged in directly.</td></tr>
+      <tr><td><b>Fit tie-break</b></td><td class="was">Among matchings that explained the same detections, the first in the list won.</td><td>The matching that fits the detections closest wins.</td></tr>
+      <tr><td><b>Seen-next prior</b></td><td class="was">The gate shown as next could be one that is only predicted from the course list.</td><td>A matching whose next gate the camera sees is preferred.</td></tr>
+      <tr><td><b>Far anchors</b></td><td class="was">Only a gate nearer than 3.55 m could start a matching.</td><td>Gates up to 8 m away can, and the mirrored heading is tried as well.</td></tr>
+      <tr><td><b>Entry-side prior</b></td><td class="was">A near gate could be matched turned round, which is how the figure-8 was taken for its half-turn twin.</td><td>A near gate seen from its exit side costs the matching 0.4.</td></tr>
+      <tr><td><b>Evidence relock</b></td><td class="was">A better matching had to win ten frames in a row before the belief changed.</td><td>Strong evidence changes the belief sooner.</td></tr>
+      <tr><td><b>Pass direction</b></td><td class="was">A gate's direction of travel stayed unknown after the drone had flown through it.</td><td>The direction is remembered, and a matching that reverses it is penalised.</td></tr>
+      <tr><td><b>Rigid scoring</b></td><td class="was">The belief was scored on its own tracked gates, which follow the detections whatever their labels.</td><td>The belief is scored on a rigid fit of the course list, as its rivals are.</td></tr>
+      <tr><td><b>Standstill rule</b></td><td class="was">When the drone held still nothing changed the belief, and the flight ran out its 30 seconds.</td><td>After 0.6 s at a standstill the estimator offers a matching it has not tried.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Every fix is off by default. Without <code>--est v6</code> the estimator behaves as published, bit for bit, and a
+  check on 72 flights confirms it.</p>
+</section>
+
+<section id="limits">
+  <h2>Limits</h2>
+  <ul class="plain">
+    <li>Simulation only. No real drone has flown this code.</li>
+    <li>The split-S is the only acrobatic track, and its gain in Unreal is within chance.</li>
+    <li>A policy retrained on v6 with the published recipe wins 176 flights and loses 118 against the published policy on
+    v6, p &lt; 0.001, but does worse on the sprint into a hairpin. It is one training run, so the tables use the
+    published policy.</li>
+    <li>v6 loses 146 flights the published estimator finished, 77 of them on the climb and dive. Seen from above, that
+    track maps onto itself under a half turn and only the gate heights differ, so at the start its two halves are easy
+    to confuse.</li>
+  </ul>
+</section>
+
+<section id="reports">
+  <h2>Reports</h2>
+  <p>Both pages are built from the result file of every run, and every number in them is read from those files.</p>
+  <div class="reports">
+    <div class="report">
+      <h3><a href="fpv-racing-comparison.html">Side-by-side comparison</a></h3>
+      <p>The published pipeline and v6 on the same flights, with the videos, replays you can scrub, every test level in
+      one chart and what v6 does not fix.</p>
+      <div class="links"><a href="fpv-racing-comparison.html">Open the page</a><a href="fpv-racing-comparison.pdf">PDF</a></div>
+    </div>
+    <div class="report">
+      <h3><a href="fpv-racing-report.html">Full report</a></h3>
+      <p>The reproduction of the published numbers, the diagnosis with failure sheets, the cause of each fault in the
+      code, every fix and every result table.</p>
+      <div class="links"><a href="fpv-racing-report.html">Open the page</a><a href="fpv-racing-report.pdf">PDF</a></div>
+    </div>
+  </div>
+</section>
+
+<section id="run">
+  <h2>Run it</h2>
+  <p>Setup, the published checkpoints and the training commands are in
+  <a href="https://github.com/raghav-rathi/autonomous-fpv-drone-racing/blob/main/fpv-racing/README.md">fpv-racing/README.md</a>.
+  The numbers here ran on one RTX 4090. To fly a published checkpoint on both estimators and compare them flight by
+  flight:</p>
+<pre><code>cd fpv-racing
+P=runs/percep/policy/train/est_rand_v5/ckpt_latest.pkl
+python scripts/eval_est.py --policy $P --conditions x1 --out runs/exp/stage4/base
+python scripts/eval_est.py --policy $P --conditions x1 --out runs/exp/stage4/v6 --est v6
+python scripts/compare_runs.py runs/exp/stage4/base/eval_x1.json runs/exp/stage4/v6/eval_x1.json</code></pre>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a href="https://github.com/raghav-rathi/autonomous-fpv-drone-racing">github.com/raghav-rathi/autonomous-fpv-drone-racing</a>,
+    MIT license.
+  </div>
+</footer>
+<script>
+  // Videos play while they are on screen, unless the reader asked for less motion.
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) (e.isIntersecting ? e.target.play().catch(() => {}) : e.target.pause());
+    }, { threshold: 0.35 });
+    document.querySelectorAll("video[data-autoplay]").forEach((v) => io.observe(v));
+  }
+</script>
+</body>
+</html>
