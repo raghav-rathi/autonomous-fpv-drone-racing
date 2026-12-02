@@ -12,7 +12,7 @@ from pathlib import Path
 
 import sec_c
 import svg
-from common import BLOCKS, NAMES, PUBLISHED, callout, chip, fig, pct, pending, table, test_count
+from common import BLOCKS, NAMES, PUBLISHED, callout, chip, ci, fig, pct, pending, table, test_count
 from sec_b import FIX_LABEL, FIX_ORDER
 
 TITLE_PLAIN = "The published FPV racing pipeline and v6, side by side"
@@ -75,10 +75,12 @@ def pair_row(label: str, r: dict, ref: float | None = None, ref_tip: str = "") -
 
 def levels_data(D) -> dict:
     """Every paired comparison of the page: noise model by track, split-S, synthetic renderer, Unreal."""
+    s5 = sec_c.ordered(sec_c.paired(D, "results/exp/stage5/base/pooled.json", "results/exp/stage5/v6/pooled.json"))
     return dict(
         noise=s4(D),
         acro=sec_c.paired(D, "results/exp/acro/base/acro_est_x1.json", "results/exp/acro/v6/acro_est_x1.json")["split_s"],
-        synth=sec_c.paired(D, "results/exp/stage5/base/pooled.json", "results/exp/stage5/v6/pooled.json")["random"],
+        synth=s5["random"],
+        synth_named={n: r for n, r in s5.items() if n != "random"},
         unreal=sec_c.unreal_paired(D),
         unreal_split=sec_c.unreal_paired(D, tracks=("split_s",))["split_s"],
     )  # fmt: skip
@@ -103,7 +105,9 @@ def hero(D) -> str:
         dict(k="Three laps in Unreal, flat tracks", a=f"{ue_a} of {ue_n}", b=f"{ue_b} of {ue_n}",
              d=" and ".join(NAMES[t] if i == 0 else NAMES[t].lower() for i, t in enumerate(ue)) + ", real detector."),
         dict(k="Three laps in Unreal, split-S", a=f"{sec_c.n3(sp, 'a')} of {sp['flights']}", b=f"{sec_c.n3(sp, 'b')} of {sp['flights']}",
-             d="The acrobatic track, with its own policy. No gain here."),
+             d="The acrobatic track, with its own policy. "
+               + (f"v6 wins {sp['gained']} flights and loses {sp['lost']}." if sp["p_mcnemar"] < 0.05 else
+                  "No gain here." if sp["gained"] + sp["lost"] <= 2 else f"No clear difference, {sp['gained']} flights won and {sp['lost']} lost.")),
     ]  # fmt: skip
     cards = "".join(f'<div class="stat"><p class="k">{s["k"]}</p><p class="v"><span class="from">{s["a"]}</span>{s["b"]}</p>'
                     f'<p class="d">{s["d"]}</p></div>' for s in stats)  # fmt: skip
@@ -185,7 +189,8 @@ def repro(D) -> str:
             + sum(round(b["randomised"]["frac_3_laps"] * b["randomised"]["episodes"]) for b in rt["scenarios"].values()))  # fmt: skip
     chart = svg.dumbbell(rows, lo=4.0, hi=8.0, unit=" s", digits=2, names=("measured here", ""), ref_name="README",
                          label_w=230, row_h=36, label="Teacher lap times, README against this machine")  # fmt: skip
-    sy = levels_data(D)["synth"]
+    L = levels_data(D)
+    sy, named = L["synth"], L["synth_named"]
     slalom24 = sec_c.paired(D, "results/published/unreal_slalom_24_flights.json", "results/exp/unreal/base/slalom.json")["slalom"]
     split24 = sec_c.paired(D, "results/published/unreal_split_s_24_flights.json", "results/exp/unreal/base/split_s.json")["split_s"]
 
@@ -205,6 +210,13 @@ def repro(D) -> str:
          f"{sec_c.n3(split24, 'b')} of {split24['flights']} <span class='sub'>{same(split24)}</span>",
          chip("matches", "ok") if split24["gained"] + split24["lost"] == 0 else chip("differs", "warn")],
     ]  # fmt: skip
+    if len(named) == 6:
+        pm = pub["pipeline"]["synth_named"]
+        k, n = sum(sec_c.n3(r, "a") for r in named.values()), sum(r["flights"] for r in named.values())
+        v, lo, hi = ci(k, n)
+        prow.insert(1, ["Synthetic renderer, six named tracks", f"{pm['mean']}% mean, {pm['n']:,} per track",
+                        f"{v:.1f}% mean, {n // 6:,} per track <span class='sub'>95% interval {lo:.1f} to {hi:.1f}</span>",
+                        chip("consistent", "ok") if lo <= pm["mean"] <= hi else chip("differs", "warn")])  # fmt: skip
     laps = (f"All {flights:,} teacher flights completed three laps, as published." if done == flights else
             f"{done:,} of {flights:,} teacher flights completed three laps.")  # fmt: skip
     return f"""
@@ -212,7 +224,7 @@ def repro(D) -> str:
 {fig(chart, f"<b>Teacher lap times.</b> A diamond is the number in the README and a dot the lap time measured here. They coincide on every row. {laps}")}
 {table(["Pipeline with the published estimator", "README", "Measured here", ""], prow, wrapfirst=True)}
 <p>So the grey marks on this page stand for the published work, measured again on other hardware. I did not retrain the
-camera students, and I did not rerun the six named tracks on the synthetic renderer.</p>
+camera students{"" if len(named) == 6 else ", and I did not rerun the six named tracks on the synthetic renderer"}.</p>
 """
 
 
@@ -250,9 +262,10 @@ def levels(D) -> str:
     rows = [dict(head="Detector noise model, 2,048 flights per row")]
     rows += [pair_row(NAMES[n], r) for n, r in L["noise"].items()]
     rows.append(pair_row("Split-S, own policy", L["acro"]))
-    rows.append(dict(head=f"Real detector on rendered frames, {L['synth']['flights']:,} flights"))
-    rows.append(pair_row("Random tracks", L["synth"], pub["synth_random"]["three_laps"],
+    rows.append(dict(head="Real detector on rendered frames"))
+    rows.append(pair_row(f"Random tracks, {L['synth']['flights']:,} flights", L["synth"], pub["synth_random"]["three_laps"],
                          f"README: {pub['synth_random']['three_laps']}% of 2,048 flights"))  # fmt: skip
+    rows += [pair_row(f"{NAMES[n]}, {r['flights']:,} flights", r) for n, r in L["synth_named"].items()]
     rows.append(dict(head="Real detector in Unreal"))
     for t, r in L["unreal"].items():
         ref = 100 * pub["unreal_slalom"][0] / pub["unreal_slalom"][1] if t == "slalom" else None
@@ -260,7 +273,8 @@ def levels(D) -> str:
                              f"README: {pub['unreal_slalom'][0]} of {pub['unreal_slalom'][1]}, the first 24 of these flights"))  # fmt: skip
     sp = L["unreal_split"]
     rows.append(pair_row(f"Split-S, {sp['flights']} flights", sp, 100 * pub["unreal_split_s"][0] / pub["unreal_split_s"][1],
-                         f"README: {pub['unreal_split_s'][0]} of {pub['unreal_split_s'][1]}"))  # fmt: skip
+                         f"README: {pub['unreal_split_s'][0]} of {pub['unreal_split_s'][1]}"
+                         + (", the first 24 of these flights" if sp["flights"] > 24 else "")))  # fmt: skip
     overview = svg.dumbbell(rows, lo=60, hi=100, label_w=200, row_h=36, ref_name="README, where it has the number",
                             label="Three-lap rate at every level of test, published estimator against v6")  # fmt: skip
     ends = []
@@ -368,16 +382,26 @@ def open_points(D) -> str:
                            + ", and part of each difference may come from the run. Everything above uses the published policy.")  # fmt: skip
     else:
         policy_card = card("limit", "The policy was not retrained", "It learned to fly on the published estimator and its errors. The numbers show what the estimator alone buys.")
+    ue = L["unreal"]
+    per = sorted({r["flights"] for r in ue.values()})
+    if per[-1] >= 100:
+        sim_card = card("limit", "Simulation only, one Unreal scene",
+                        f"Nothing here has flown. The Unreal runs have {' and '.join(map(str, per))} flights per flat track and "
+                        f"{sp['flights']} on the split-S, all in the one scene the project uses.")  # fmt: skip
+    else:
+        sim_card = card("limit", "Simulation only, small Unreal samples",
+                        "Nothing here has flown. The Unreal runs have 24 or 48 flights per track in one scene, so they check the "
+                        "direction and the noise-model level carries the statistics.")  # fmt: skip
 
     return f"""
 <p class="lede">The comparison is not all one way. These are the places where v6 does not help, or costs something.</p>
 <div class="fixes wide">
 {card("open", f"The climb and dive stays at {pct(cd['b_3laps'])}", f"Four of its legs look the same from the first two gates, so the camera cannot tell where the lap starts. No estimator rule can supply that.{known}{relock}")}
 {card("cost", f"v6 loses {lost} flights the published estimator completed", f"That is against {won:,} flights won, on the seven six-gate track sets with the detector noise model. {traced}")}
-{card("level", "No gain on the split-S in Unreal", f"v6 completes {sec_c.n3(sp, 'b')} of {sp['flights']} flights there and the published estimator {sec_c.n3(sp, 'a')}. An earlier version of v6 crashed in the dive, and two changes came out of that. At the noise-model level v6 is ahead on this track, {pct(L['acro']['a_3laps'])} to {pct(L['acro']['b_3laps'])}.")}
+{"" if sp["p_mcnemar"] < 0.05 else card("level", "No clear gain on the split-S in Unreal", f"v6 completes {sec_c.n3(sp, 'b')} of {sp['flights']} flights there and the published estimator {sec_c.n3(sp, 'a')}. An earlier version of v6 crashed in the dive, and two changes came out of that. At the noise-model level v6 is ahead on this track, {pct(L['acro']['a_3laps'])} to {pct(L['acro']['b_3laps'])}.")}
 {card("cost", f"Bulk evaluation takes {100 * (wall[1] / wall[0] - 1):.0f}% longer", f"The noise-model run of all seven track sets took {wall[1]:.0f} s on v6 and {wall[0]:.0f} s on the published estimator. For one drone the step time is the same.")}
 {policy_card}
-{card("limit", "Simulation only, small Unreal samples", "Nothing here has flown. The Unreal runs have 24 or 48 flights per track in one scene, so they check the direction and the noise-model level carries the statistics.")}
+{sim_card}
 </div>
 """
 
@@ -444,10 +468,12 @@ def repo(D) -> str:
         ["State estimator", "One behaviour, the published one.", f"The same by default. <code>--est v6</code> turns on {len(FIX_ORDER)} fixes."],
         ["Evaluation output", "A summary per run.", "Also the outcome of every flight, so two runs compare flight by flight."],
         ["Tests", "Ten check scripts run by hand, no test suite.", f"{test_count()} tests in <code>tests/</code> that need no simulator and run in under a minute."],
-        ["Diagnosis", "Summary numbers of the estimator's errors.", "Traces of what the estimator believed at every step of a failed flight, and sheets drawn from them."],
+        ["Diagnosis", "Summary numbers of the estimator's errors.", "Traces of what the estimator believed at every step of a failed flight, sheets drawn from them, and a comparison of two traces of the same flights."],
         ["Dependencies", "An install line without versions.", "<code>requirements-sim.txt</code> with the versions that ran here."],
         ["README run steps 3 and 5", "Stop with an argument error.", "Match the script they call."],
         ["Hardware it runs on", "One node with six H100s.", "Also one 24 GB card, in slices of 256 flights and with four Unreal instances."],
+        *([["Policies", "Trained on the published estimator.", "Also the general and the split-S policy trained on v6 with the published recipe, in <code>fpv-improvements/results/train/</code>."]]
+          if D.opt("results/train/est_rand_v6/config.json") and D.opt("results/train/est_acro_v6/config.json") else []),
     ]  # fmt: skip
     est_added, est_comments = estimator_lines()
     return f"""

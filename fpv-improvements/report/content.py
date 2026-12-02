@@ -166,11 +166,22 @@ def limits(D) -> str:
     parts = [f"{r['lost']} on the {NAMES[n].lower()}" for n, r in s4[2].items()]
     lost = (", ".join(parts[:-1]) + " and " + parts[-1]).replace("the clockwise,", "the clockwise circuit,")
     ue = sec_c.unreal_paired(D)
-    ue_txt = ""
+    big = D.opt("results/exp/unreal/v6_big/slalom.json") is not None
+    ue_li = ("<li><b>Small Unreal samples.</b> The noise-model level carries the statistical weight, and the Unreal runs check "
+             "that the direction holds with real frames.</li>")  # fmt: skip
     if ue:
         n_ue = sum(r["flights"] for r in ue.values())
-        ue_txt = (f"The Unreal comparison has {n_ue} flights on {len(ue)} track{'s' if len(ue) > 1 else ''}, all in one scene. "
-                  f"Intervals on samples of this size are tens of points wide. ")  # fmt: skip
+        if big:
+            ue_li = (f"<li><b>One Unreal scene.</b> The Unreal comparison has {n_ue} flights on {len(ue)} tracks, all in the one "
+                     f"scene the project uses. Another scene, other light or other gate textures could move the detector "
+                     f"more than the estimator.</li>")  # fmt: skip
+        else:
+            ue_li = (f"<li><b>Small Unreal samples.</b> The Unreal comparison has {n_ue} flights on {len(ue)} track"
+                     f"{'s' if len(ue) > 1 else ''}, all in one scene. Intervals on samples of this size are tens of points wide. "
+                     f"The noise-model level carries the statistical weight, and the Unreal runs check that the direction holds "
+                     f"with real frames.</li>")  # fmt: skip
+    ue_next = ("<li><b>Fly the pipeline in other Unreal scenes.</b> Every Unreal flight here is in the same scene.</li>" if big else
+               "<li><b>Evaluate more Unreal flights</b> per track, several hundred, so that the Unreal level can carry a result alone.</li>")  # fmt: skip
     wall = [D.get(f"results/exp/stage4/{r}/eval_x1.json")["wall_s"] for r in ("base", "v6")]
     n = sum(r["flights"] for r in s4[2].values())
     lat = [D.opt(f"results/exp/latency/bench_{k}.json") for k in ("base", "v6")]
@@ -236,8 +247,7 @@ check. {sp_txt}Another track that doubles back or flies inverted could show a fa
 {lost_txt}</li>
 <li><b>The standstill rule leans on the policy.</b> It works because this policy hovers when it is shown a course it
 cannot fly. A policy that flies on regardless would never trigger it.</li>
-<li><b>Small Unreal samples.</b> {ue_txt}The noise-model level carries the statistical weight, and the Unreal runs check
-that the direction holds with real frames.</li>
+{ue_li}
 <li><b>Thresholds tuned by hand.</b> The weights of the priors were set on the kinematic bench and checked in closed
 loop on the same seven track sets. The random tracks are generated, not hand-picked, which is some protection against
 fitting the named layouts.</li>
@@ -251,7 +261,7 @@ before it commits. The measurement above says how much that is worth.</li>
 {dive_txt}
 {ev_txt}
 {policy_next}
-<li><b>Evaluate more Unreal flights</b> per track, several hundred, so that the Unreal level can carry a result alone.</li>
+{ue_next}
 <li><b>Have card 1 looked at</b> before anyone depends on it.</li>
 </ul>
 """
@@ -265,7 +275,9 @@ def appendix(D) -> str:
         ["<code>scripts/eval_est.py</code>, <code>compare_runs.py</code>", "Noise-model evaluation and the paired comparison."],
         ["<code>scripts/eval_stage5.py</code>, <code>pool_stage5.py</code>", "Synthetic-renderer evaluation in slices, and pooling."],
         ["<code>scripts/stage6_unreal.py</code>", "Unreal evaluation."],
-        ["<code>scripts/diag_belief.py</code>, <code>diag_belief_plot.py</code>", "Belief traces of failed flights and the sheets drawn from them."],
+        ["<code>scripts/diag_belief.py</code>, <code>diag_belief_plot.py</code>, <code>diag_pair.py</code>", "Belief traces of failed flights, the sheets drawn from them, and how the flights two estimators end differently start."],
+        ["<code>scripts/train_est.py</code>, <code>train_est_acro.py</code>", "Policy training. <code>--est v6</code> trains on the preset."],
+        ["<code>../fpv-improvements/results/train/</code>", "The two policies trained on v6: arguments, training log and final checkpoint."],
     ], wrapfirst=True)  # fmt: skip
     return sec_c.appendix(D) + files
 

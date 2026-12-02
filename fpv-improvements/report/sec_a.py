@@ -180,6 +180,15 @@ def repro(D) -> str:
         rows.append(["Pipeline on the synthetic renderer, random tracks, three laps", f"{pub['pipeline']['synth_random']['three_laps']}% of 2,048",
                      f"{v:.1f}% of {b['flights']:,} <span class='sub'>95% interval {lo:.1f} to {hi:.1f}</span>",
                      chip("consistent", "ok") if inside else chip("differs", "warn")])  # fmt: skip
+        named = [s5[n] for n in LAYOUTS if n in s5]
+        if len(named) == len(LAYOUTS):
+            pm = pub["pipeline"]["synth_named"]
+            k, n = sum(round(b["frac_3_laps"] * b["flights"]) for b in named), sum(b["flights"] for b in named)
+            v, lo, hi = ci(k, n)
+            rows.append(["Pipeline on the synthetic renderer, six named tracks, three laps",
+                         f"{pm['mean']}% mean, {pm['n']:,} per track",
+                         f"{v:.1f}% mean, {named[0]['flights']:,} per track <span class='sub'>95% interval {lo:.1f} to {hi:.1f}</span>",
+                         chip("consistent", "ok") if lo <= pm["mean"] <= hi else chip("differs", "warn")])  # fmt: skip
     else:
         rows.append(["Pipeline on the synthetic renderer, random tracks, three laps", f"{pub['pipeline']['synth_random']['three_laps']}% of 2,048",
                      pending("results/exp/stage5/base/pooled.json"), ""])  # fmt: skip

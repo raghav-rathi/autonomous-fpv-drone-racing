@@ -12,7 +12,7 @@ For each direction (the flights A completes and B does not, and the reverse) and
   pass1_s, pass2_s    median time of the first and second true gate pass; n_pass2: flights with a second pass
   start               counts of "true next gate -> shown next gate" at 0.04 s, for the flights that start wrong
                       (gates numbered from G1, as on the failure sheets)
-  one_gate_at_start   flights with one detected gate at 0.04 s
+  one_gate_at_start   flights with one detected gate at 0.04 s; one_gate_start_at: their true next gate
 
 Times are steps of 0.02 s. Three laps = 18 gates, as in scripts/eval_est.py.
 """
@@ -53,11 +53,13 @@ def stats(z, idx: np.ndarray) -> dict:
     p1 = np.array([x[0] for x in p if x.size >= 1])
     p2 = np.array([x[1] for x in p if x.size >= 2])
     start = collections.Counter(f"G{z['target'][PROBE, e] + 1}->G{z['est_nxt'][PROBE, e] + 1}" for e in idx[w0])
+    one = z["ndet"][PROBE, idx] == 1
+    one_at = collections.Counter(f"G{z['target'][PROBE, e] + 1}" for e in idx[one])
     return dict(
         wrong_at_start=int(w0.sum()), right_again_s=_q(right[right >= 0] * DT), never_right=int((right < 0).sum()),
         end_s=_q(end * DT), pass1_s=round(float(np.median(p1)) * DT, 2) if p1.size else None,
         pass2_s=round(float(np.median(p2)) * DT, 2) if p2.size else None, n_pass2=int(p2.size),
-        start=dict(start.most_common()), one_gate_at_start=int((z["ndet"][PROBE, idx] == 1).sum()),
+        start=dict(start.most_common()), one_gate_at_start=int(one.sum()), one_gate_start_at=dict(one_at.most_common()),
     )  # fmt: skip
 
 

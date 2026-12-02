@@ -254,7 +254,8 @@ Three-lap rate in %, noise x1. Result folders on the server under `runs/exp/`, m
   other 148 differ by 1 or 2 gates, late in flights of 36 to 40 gates). With exact corners the prior loses 31 flights against v6
   and wins 4. Of the 31, 30 start in front of G1 (the high gate, gates numbered from 1) with one gate in view; v6
   names it G1, the prior G6 (15), G4 (9) or G3 (6). The drone passes G1 at 1.0 s, 23 end before the belief is right,
-  median end 2.8 s, 25 in a gate. With detector noise: 21 lost, 7 won, the same pattern.
+  median end 2.8 s, 25 in a gate. With detector noise: 21 lost, 7 won, the same pattern. The 30 that start at G1 are
+  the 30 with one gate in view (`one_gate_start_at` in `diag_pair.py`, added after the first pass of these files).
 - Training `est_rand_v6` (`train_v6.sh rand`): 3.36e5 steps/s on card 0, 9,536 iterations, 7,464 s.
 - Retrained general policy ("p6", `runs/percep/policy/train/est_rand_v6/ckpt_latest.pkl`, copied with its config and
   training log to `results/train/est_rand_v6/`) against the published policy, both on v6, the same flights
@@ -269,7 +270,15 @@ Three-lap rate in %, noise x1. Result folders on the server under `runs/exp/`, m
   corners 99.0 to 99.5 (+15/-6, p 0.078), detector noise 98.3 to 98.8 (+28/-19, p 0.24), laps 4.61 to 4.39 s, crashes
   in the dive 8 to 3 (x1). Unreal 23 of 24, the same as v6 with the published split-S policy.
 - 22:49 the Unreal runs of 240 flights per track started (`unreal_pair.sh ... _big`), about 32 s per flight with four
-  instances.
+  instances, so about 11.5 h for the three tracks on both estimators, then the stage-5 slices, about 2.6 h. At 00:30
+  the published estimator had flown 132 of its 192 new slalom flights, no Xid.
+- Dec 2 00:30, an exploratory CPU trace started in `tmp/p6trace/` on the server: 512 climb-dive flights, the published
+  and the retrained policy, both on v6 (`diag_belief.py`), with `tmp/p6trace/ana.py` for speed and start counts. It is
+  not used by the reports.
+- Dec 2 about 00:45 the laptop changed networks and lost its route to the server and to github.com. The queue on the
+  server does not depend on the laptop. Left to do once both are reachable: `pull.sh`, `pool_stage5.py` on
+  `runs/exp/stage5/{base,v6}` after the last slice, the Unreal and stage-5 parts of both reports and of the README
+  table, PDFs, push.
 
 ## How the runs are made (GPU 0 only, one job at a time)
 

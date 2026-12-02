@@ -206,9 +206,19 @@ def stage5(D) -> str:
     n = sum(r["flights"] for r in res.values())
     note, r, pub = "", res.get("random"), PUBLISHED["pipeline"]["synth_random"]
     if r:
-        note = (f" The README gives {pub['three_laps']}% on {pub['n']:,} random-track flights for the published estimator. The first "
-                f"{r['flights']:,} of those flights give {pct(r['a_3laps'])} here, with a 95% interval of {100 * r['a_ci'][0]:.1f} to "
-                f"{100 * r['a_ci'][1]:.1f}.")  # fmt: skip
+        which = f"The same {r['flights']:,} flights" if r["flights"] == pub["n"] else f"The first {r['flights']:,} of those flights"
+        note = (f" The README gives {pub['three_laps']}% on {pub['n']:,} random-track flights for the published estimator. {which} "
+                f"give {pct(r['a_3laps'])} here, with a 95% interval of {100 * r['a_ci'][0]:.1f} to {100 * r['a_ci'][1]:.1f}.")  # fmt: skip
+    named = [res[t] for t in BLOCKS if t != "random" and t in res]
+    if len(named) == len(BLOCKS) - 1:
+        import compare_runs
+
+        pm, per = PUBLISHED["pipeline"]["synth_named"], named[0]["flights"]
+        won, lost = sum(t["gained"] for t in named), sum(t["lost"] for t in named)
+        note += (f" On the six named tracks, the first {per:,} flights of each, the published estimator completes "
+                 f"{pct(sum(t['a_3laps'] for t in named) / len(named))} on average, where the README has a mean of {pm['mean']}% "
+                 f"over {pm['n']:,} per track, and v6 {pct(sum(t['b_3laps'] for t in named) / len(named))}. On those flights v6 "
+                 f"wins {won} and loses {lost}, {p_text(compare_runs.mcnemar_exact(won, lost))}.")  # fmt: skip
     return (f"<p>One level up, every frame is drawn by the project's synthetic renderer and the real detector finds the gates in "
             f"it. The frames of a flight stay on the GPU, so the {n:,} flights here ran in slices of 256.{note}</p>"
             + fig(paired_fig(res, "Three-lap rate with the real detector on rendered frames"),
@@ -274,13 +284,14 @@ def unreal(D) -> str:
     a3, b3 = sum(n3(r, "a") for r in res.values()), sum(n3(r, "b") for r in res.values())
     pooled = (f"<p>Over these {n} Unreal flights the published estimator completes {a3} and v6 {b3}. v6 wins {won} flights and "
               f"loses {lost or 'none'}, {p_text(compare_runs.mcnemar_exact(won, lost))} in the exact test on the pooled flights.</p>") if len(res) > 1 or n > 24 else ""  # fmt: skip
+    small = max(r["flights"] for r in res.values()) < 100
     tm = D.get("results/exp/unreal/base/timing_slalom.json")
     slow = ""
     if tm:
         ms = tm["ms_per_step"]
         total = ms["physics"] + ms["render"] + ms["detect"] + ms["estimator_policy"]
         slow = (f"It is also the slow one. A control step of {tm['slots']} simultaneous flights takes {total:.0f} ms on this card, "
-                f"{ms['render']:.0f} of them in the renderer, for 20 ms of flight, so the samples are small. ")  # fmt: skip
+                f"{ms['render']:.0f} of them in the renderer, for 20 ms of flight{', so the samples are small' if small else ''}. ")  # fmt: skip
     vids = []
     for flight in (17, 0):
         rel = f"results/exp/video/slalom_{flight}"
@@ -296,7 +307,8 @@ def unreal(D) -> str:
     return (f"<p>The last level is the full system. Unreal renders the frames, the fine-tuned detector finds the gates, and the "
             f"published policy flies. {slow}{' '.join(repro)}</p>"
             + fig(paired_fig(res, "Three-lap rate in Unreal", lo=40),
-                  "<b>Unreal Engine frames, real detector.</b> The same randomised flights per track for both estimators. With this few flights the intervals are wide, so read the counts in the table.")
+                  "<b>Unreal Engine frames, real detector.</b> The same randomised flights per track for both estimators."
+                  + (" With this few flights the intervals are wide, so read the counts in the table." if small else " 95% intervals, exact McNemar test."))
             + paired_table(res, flights=True) + pooled + "".join(vids))  # fmt: skip
 
 
@@ -350,8 +362,8 @@ def split_s(D) -> str:
         named = " or ".join(", ".join(sorted(g1)).rsplit(", ", 1))
         v6_g1 = sum(c for k, c in v["start"].items() if k.startswith("G1->"))
         how = (f"Traces of the same {pr['flights']:,} flights on v6 with and without the prior show where it does the damage. "
-               f"With the prior v6 loses {r['n']} flights it otherwise completes. {sum(g1.values())} of them start in front of the "
-               f"high gate, G1, and {o['one_gate_at_start']} begin with a single gate in view. A single gate fits any place in the "
+               f"With the prior v6 loses {r['n']} flights it otherwise completes. {o['one_gate_start_at'].get('G1', 0)} of them start "
+               f"in front of the high gate, G1, with that gate alone in view. A single gate fits any place in the "
                f"list. Without the prior v6 names it G1{'' if v6_g1 == 0 else f' in all but {v6_g1}'}. With it, that gate is named "
                f"{named}. The drone goes through it at {o['pass1_s']:.1f} s and pulls into the dive on a wrong belief, and "
                f"{o['never_right']} of these flights end before the belief is put right, at a median of {o['end_s'][1]:.1f} s, "
@@ -391,6 +403,14 @@ def split_s(D) -> str:
     sub_txt = (f"With that part switched off, the {sub['n']} flights that had held {held} of the crashes "
                + ("all completed." if sub["crashes"] == 0 and sub["three"] == sub["n"] else
                   f"gave {sub['three']} completed and {crashes(sub['crashes'])}."))  # fmt: skip
+    big_txt = ""
+    big, bb = (paired(D, "results/exp/unreal/base_big/split_s.json", "results/exp/unreal/v6_big/split_s.json", optional=True),
+               D.opt("results/exp/unreal/v6_big/split_s.json"))  # fmt: skip
+    if big and bb:
+        r = big["split_s"]
+        big_txt = (f"<p>On {r['flights']} more split-S flights in Unreal, drawn from a batch of {bb['batch']} so that they are other "
+                   f"flights than the published ones, v6 completes {n3(r, 'b')} and the published estimator {n3(r, 'a')}. v6 wins "
+                   f"{r['gained']} and loses {r['lost']}, {p_text(r['p_mcnemar'])}.</p>")  # fmt: skip
     return f"""
 <p>The repository has one more track, with its own policy and its own detector fine-tune. On the split-S the drone
 passes a high gate, rolls inverted and pulls through to a low gate 3.5 m below that faces the other way. I built the
@@ -415,6 +435,7 @@ tilt measurements only.</p>
 <p>With both changes v6 completes {vu["three"]} of {vu["n"]} Unreal flights with {crashes(vu["crashes"])}, and the
 published estimator {pu["three"]} with {crashes(pu["crashes"])}. At the noise-model level with detector noise v6 wins
 {x1["gained"]} flights and loses {x1["lost"]}, {p_text(x1["p_mcnemar"])}.</p>
+{big_txt}
 """
 
 
@@ -798,6 +819,15 @@ python scripts/compare_runs.py runs/exp/unreal/base/slalom.json runs/exp/unreal/
 <h3>Record what the estimator believes in failed flights</h3>
 <pre><code>B=runs/diag/belief/figure8_perfect
 python scripts/diag_belief.py --policy $P --block figure8 --cond perfect --out $B.npz
-python scripts/diag_belief_plot.py $B.npz --out $B</code></pre>
+python scripts/diag_belief_plot.py $B.npz --out $B
+<span class="c"># the six layouts as eval_est.py flies them, two estimators, then the flights each loses against the other</span>
+L=runs/diag/belief/layouts_x1
+python scripts/diag_belief.py --block layouts --cond x1 --out ${L}_base.npz
+python scripts/diag_belief.py --block layouts --cond x1 --est v6 --out ${L}_v6.npz
+python scripts/diag_pair.py ${L}_base.npz ${L}_v6.npz --names base v6 --out ${L}_pair.json</code></pre>
+<h3>Train a policy on v6</h3>
+<pre><code><span class="c"># the published arguments of the general policy, plus the estimator preset</span>
+python scripts/train_est.py --variant rand --name est_rand_v6 --seed 407 --set ppo.total_steps=2.5e9 \\
+    est.place_mem_w=0.3 est.rescue_after_next=False --est v6</code></pre>
 <h3>Where things are</h3>
 """  # the file table is appended by content.sections

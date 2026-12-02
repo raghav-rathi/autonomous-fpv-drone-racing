@@ -40,7 +40,10 @@
     "G1->G3": 6,
     "G4->G5": 1
    },
-   "one_gate_at_start": 30
+   "one_gate_at_start": 30,
+   "one_gate_start_at": {
+    "G1": 30
+   }
   },
   "v6": {
    "wrong_at_start": 1,
@@ -61,7 +64,10 @@
    "start": {
     "G4->G5": 1
    },
-   "one_gate_at_start": 30
+   "one_gate_at_start": 30,
+   "one_gate_start_at": {
+    "G1": 30
+   }
   }
  },
  "lost_by_a": {
@@ -88,7 +94,10 @@
     "G4->G1": 3,
     "G4->G5": 1
    },
-   "one_gate_at_start": 3
+   "one_gate_at_start": 3,
+   "one_gate_start_at": {
+    "G4": 3
+   }
   },
   "order": {
    "wrong_at_start": 4,
@@ -110,7 +119,10 @@
     "G4->G6": 3,
     "G4->G5": 1
    },
-   "one_gate_at_start": 3
+   "one_gate_at_start": 3,
+   "one_gate_start_at": {
+    "G4": 3
+   }
   }
  }
 }

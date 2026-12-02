@@ -664,7 +664,7 @@ faults here, and each showed at one level only.</p>
 against 3. Taking the fixes out one at a time on this track pointed at the course-order prior,
 which preferred matchings that name the gates in view as the next gate and the one after it. Without it the count fell
 to 4. On the flat tracks the same prior was worth 19 flights of 14,336 and changed no track by more than chance. I took it out.</p>
-<p>Traces of the same 2,048 flights on v6 with and without the prior show where it does the damage. With the prior v6 loses 31 flights it otherwise completes. 30 of them start in front of the high gate, G1, and 30 begin with a single gate in view. A single gate fits any place in the list. Without the prior v6 names it G1. With it, that gate is named G3, G4 or G6. The drone goes through it at 1.0 s and pulls into the dive on a wrong belief, and 23 of these flights end before the belief is put right, at a median of 2.8 s, 25 of them in a gate. Letting the prior act only before the first lock had left 32 crashes, which fits. The damage is done at the first lock.</p>
+<p>Traces of the same 2,048 flights on v6 with and without the prior show where it does the damage. With the prior v6 loses 31 flights it otherwise completes. 30 of them start in front of the high gate, G1, with that gate alone in view. A single gate fits any place in the list. Without the prior v6 names it G1. With it, that gate is named G3, G4 or G6. The drone goes through it at 1.0 s and pulls into the dive on a wrong belief, and 23 of these flights end before the belief is put right, at a median of 2.8 s, 25 of them in a gate. Letting the prior act only before the first lock had left 32 crashes, which fits. The damage is done at the first lock.</p>
 <h4>A tilt measured from a gate too close</h4>
 <p>In Unreal the preset of round 3 had 4 crashes in 24 flights, against 1, and
 without the prior it still had 3. The flight records show one pattern in 6 of these 7 crashes. The drone hits the floor 1.1 to 1.7 s after the high gate, with the right gate named as next but shown in the wrong place. I traced it to the fast tilt fix. That fix took the
@@ -674,6 +674,7 @@ tilt measurements only.</p>
 <p>With both changes v6 completes 23 of 24 Unreal flights with 1 crash, and the
 published estimator 23 with 1 crash. At the noise-model level with detector noise v6 wins
 81 flights and loses 16, p < 0.001.</p>
+
 
 <h3>What still fails</h3>
 
@@ -785,8 +786,7 @@ check. In Unreal it completes 23 of 24 flights there, as the published estimator
 I traced them above. Most start with the wrong next gate, and v6 puts it right too late. Against the flights won they are few, but they are real flights.</li>
 <li><b>The standstill rule leans on the policy.</b> It works because this policy hovers when it is shown a course it
 cannot fly. A policy that flies on regardless would never trigger it.</li>
-<li><b>Small Unreal samples.</b> The Unreal comparison has 72 flights on 2 tracks, all in one scene. Intervals on samples of this size are tens of points wide. The noise-model level carries the statistical weight, and the Unreal runs check
-that the direction holds with real frames.</li>
+<li><b>Small Unreal samples.</b> The Unreal comparison has 72 flights on 2 tracks, all in one scene. Intervals on samples of this size are tens of points wide. The noise-model level carries the statistical weight, and the Unreal runs check that the direction holds with real frames.</li>
 <li><b>Thresholds tuned by hand.</b> The weights of the priors were set on the kinematic bench and checked in closed
 loop on the same seven track sets. The random tracks are generated, not hand-picked, which is some protection against
 fitting the named layouts.</li>
@@ -831,9 +831,18 @@ python scripts/compare_runs.py runs/exp/unreal/base/slalom.json runs/exp/unreal/
 <h3>Record what the estimator believes in failed flights</h3>
 <pre><code>B=runs/diag/belief/figure8_perfect
 python scripts/diag_belief.py --policy $P --block figure8 --cond perfect --out $B.npz
-python scripts/diag_belief_plot.py $B.npz --out $B</code></pre>
+python scripts/diag_belief_plot.py $B.npz --out $B
+<span class="c"># the six layouts as eval_est.py flies them, two estimators, then the flights each loses against the other</span>
+L=runs/diag/belief/layouts_x1
+python scripts/diag_belief.py --block layouts --cond x1 --out ${L}_base.npz
+python scripts/diag_belief.py --block layouts --cond x1 --est v6 --out ${L}_v6.npz
+python scripts/diag_pair.py ${L}_base.npz ${L}_v6.npz --names base v6 --out ${L}_pair.json</code></pre>
+<h3>Train a policy on v6</h3>
+<pre><code><span class="c"># the published arguments of the general policy, plus the estimator preset</span>
+python scripts/train_est.py --variant rand --name est_rand_v6 --seed 407 --set ppo.total_steps=2.5e9 \
+    est.place_mem_w=0.3 est.rescue_after_next=False --est v6</code></pre>
 <h3>Where things are</h3>
-<div class="tablewrap wrapfirst"><table><thead><tr><th class="">Path</th><th class="">What it holds</th></tr></thead><tbody><tr class=""><td class=""><code>fpv/perception/estimator.py</code></td><td class="">The state estimator. Options and the <code>v6</code> preset are in <code>EstConfig</code> and <code>PRESETS</code>.</td></tr><tr class=""><td class=""><code>fpv/perception/geometry.py</code></td><td class="">Corners to gate pose. <code>size_range</code> selects the range estimate.</td></tr><tr class=""><td class=""><code>tests/</code></td><td class="">Kinematic bench and tests.</td></tr><tr class=""><td class=""><code>scripts/eval_est.py</code>, <code>compare_runs.py</code></td><td class="">Noise-model evaluation and the paired comparison.</td></tr><tr class=""><td class=""><code>scripts/eval_stage5.py</code>, <code>pool_stage5.py</code></td><td class="">Synthetic-renderer evaluation in slices, and pooling.</td></tr><tr class=""><td class=""><code>scripts/stage6_unreal.py</code></td><td class="">Unreal evaluation.</td></tr><tr class=""><td class=""><code>scripts/diag_belief.py</code>, <code>diag_belief_plot.py</code></td><td class="">Belief traces of failed flights and the sheets drawn from them.</td></tr></tbody></table></div></section>
+<div class="tablewrap wrapfirst"><table><thead><tr><th class="">Path</th><th class="">What it holds</th></tr></thead><tbody><tr class=""><td class=""><code>fpv/perception/estimator.py</code></td><td class="">The state estimator. Options and the <code>v6</code> preset are in <code>EstConfig</code> and <code>PRESETS</code>.</td></tr><tr class=""><td class=""><code>fpv/perception/geometry.py</code></td><td class="">Corners to gate pose. <code>size_range</code> selects the range estimate.</td></tr><tr class=""><td class=""><code>tests/</code></td><td class="">Kinematic bench and tests.</td></tr><tr class=""><td class=""><code>scripts/eval_est.py</code>, <code>compare_runs.py</code></td><td class="">Noise-model evaluation and the paired comparison.</td></tr><tr class=""><td class=""><code>scripts/eval_stage5.py</code>, <code>pool_stage5.py</code></td><td class="">Synthetic-renderer evaluation in slices, and pooling.</td></tr><tr class=""><td class=""><code>scripts/stage6_unreal.py</code></td><td class="">Unreal evaluation.</td></tr><tr class=""><td class=""><code>scripts/diag_belief.py</code>, <code>diag_belief_plot.py</code>, <code>diag_pair.py</code></td><td class="">Belief traces of failed flights, the sheets drawn from them, and how the flights two estimators end differently start.</td></tr><tr class=""><td class=""><code>scripts/train_est.py</code>, <code>train_est_acro.py</code></td><td class="">Policy training. <code>--est v6</code> trains on the preset.</td></tr><tr class=""><td class=""><code>../fpv-improvements/results/train/</code></td><td class="">The two policies trained on v6: arguments, training log and final checkpoint.</td></tr></tbody></table></div></section>
 <footer>Every number in this report is read from a result file at build time or quoted from the repository README. Charts are drawn from the same files. Hover a mark for its value.</footer>
 </main>
 </div>

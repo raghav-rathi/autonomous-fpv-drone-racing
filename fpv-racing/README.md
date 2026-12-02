@@ -64,8 +64,8 @@ The flights the pipeline loses are lost in the written estimator, not in the net
 is shown its next gate in the wrong place before it crashes or stops. On the figure-8 with exact gate corners that holds
 for 192 of 206 crashes. `--est v6` turns on ten fixes in the estimator that address this. They are listed in
 `PRESETS["v6"]` in `fpv/perception/estimator.py`. All of them are off by default, and without the preset the estimator
-behaves as published, bit for bit. No network is retrained. The tables are the published policy and detector on the
-same flights, once with the published estimator and once with v6.
+behaves as published, bit for bit. The tables are the published policy and detector on the same flights, once with the
+published estimator and once with v6. A policy retrained on v6 comes last.
 
 The first table is the detector noise model, `scripts/eval_est.py --conditions x1`. It adds the noise model the policy
 was trained with to the true corners and renders no frames. 2,048 flights per row, three laps completed:
@@ -120,13 +120,41 @@ What the fixes change:
 
 Two things did not survive the split-S. A prior on course order, `order_weight`, won 19 flights of 14,336 on the
 six-gate tracks and cost 30 crashes in the dive of 2,048 split-S flights with exact corners, so it is not in the
-preset. And the whole up vector of a near gate used to count for the whole flight. In Unreal that crashed 3 of 24
-split-S flights right after the high gate, which is why it is now limited to the first 20 measurements.
+preset. Traces of the same flights show why. 30 of the 31 flights it loses start in front of the high gate with only
+that gate in view, and a single gate fits any place in the list. The prior named it as another gate, and the drone took
+the dive on that belief. The other is the whole up vector of a near gate, which used to count for the whole flight. In
+Unreal that crashed 3 of 24 split-S flights right after the high gate, so it is now limited to the first 20
+measurements.
 
 On the climb and dive 4.7% of the flights still fail. Four of its legs have the same shape in plan, so the first two
 gates do not say which leg the drone is on, and the third gate comes into view only after the second is passed. No
 estimator rule can replace the missing fact. The last column of the first table shows what announcing the start gate
-does.
+does. Of the 146 flights v6 loses against the published estimator, 113 start with the wrong next gate. Halving the
+evidence a relock needs, `--est v6 reloc_evidence=5.0`, wins 22 climb-and-dive flights back and loses 6 (p = 0.004),
+and no other track set changes by more than chance. It is not in the preset, because every result here used the preset
+as it is.
+
+`scripts/train_est.py --est v6` trains a policy on the preset. The general policy retrained with the published
+arguments plus `--est v6` (`../fpv-improvements/results/train/est_rand_v6/`) does better than the published policy on
+v6 overall, though not on every track. Detector noise model, 2,048 flights per row, both on v6:
+
+| Track | Published policy | Retrained policy | Flights won / lost |
+|---|---|---|---|
+| Unseen random tracks | 99.1% | 98.7% | 13 / 21 |
+| Circuit | 99.5% | 99.9% | 10 / 3 |
+| Clockwise | 99.9% | 99.7% | 3 / 6 |
+| Figure-8 | 99.1% | 98.6% | 12 / 22 |
+| Slalom | 98.3% | 99.3% | 33 / 14 |
+| Climb and dive | 95.3% | 99.3% | 90 / 8 |
+| Sprint into a hairpin | 99.0% | 97.6% | 15 / 44 |
+| Split-S, its own policy | 98.3% | 98.8% | 28 / 19 |
+
+Over the seven six-gate track sets the retrained policy wins 176 flights and loses 118 (p < 0.001). The climb and dive
+comes close to what an announced start gate gives, and the sprint into a hairpin gets worse (p < 0.001). With the real
+detector it completes 1,013 of 1,024 random tracks on the synthetic renderer, where the published policy on v6
+completes 1,018, and in Unreal all 48 slalom and 24 figure-8 flights and 23 of 24 split-S flights, as the published
+policies do on v6. The split-S row is its policy retrained the same way, up to iteration 2,200 like the published
+checkpoint. Each is one training run.
 
 ```bash
 P=runs/percep/policy/train/est_rand_v5/ckpt_latest.pkl
@@ -137,10 +165,13 @@ python scripts/compare_runs.py $E/base/eval_x1.json $E/v6/eval_x1.json --label-a
 python scripts/eval_est.py --policy $P --conditions x1 --out $E/no_tilt --est v6 tilt_fast=False   # one option off
 A=runs/percep/policy/train/est_acro_v5/ckpt_eval1.pkl                                             # the split-S
 python scripts/acro_est.py --policy $A --conditions perfect,x1 --episodes 2048 --out runs/exp/acro/v6 --est v6
+python scripts/train_est.py --variant rand --name est_rand_v6 --seed 407 --set ppo.total_steps=2.5e9 \
+    est.place_mem_w=0.3 est.rescue_after_next=False --est v6                                    # the policy on v6
 ```
 
 `scripts/eval_stage5.py` and `scripts/stage6_unreal.py` take the same `--est v6`. `scripts/diag_belief.py` records
-what the estimator believed at every step of the failed flights and `scripts/diag_belief_plot.py` draws it.
+what the estimator believed at every step of the failed flights, `scripts/diag_belief_plot.py` draws it, and
+`scripts/diag_pair.py` compares two traces of the same flights.
 
 The experiments behind these tables are in [`../fpv-improvements/`](../fpv-improvements/): the result file of every
 run, the scripts that ran them on one RTX 4090, and two reports built from the result files.
