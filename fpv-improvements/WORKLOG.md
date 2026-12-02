@@ -229,7 +229,7 @@ Three-lap rate in %, noise x1. Result folders on the server under `runs/exp/`, m
 - Nov 30 15:15, at the owner's request: load test on both cards (bf16 matmuls in JAX, `nvidia-smi` every second).
   Card 0 alone 163.6 TFLOPS at 450 W, 135.8 at 300 W (17% less). Both at 300 W: card 1 Xid 79 at 15:21:05, 67 s in,
   at 299-301 W and 64 °C, card 0 ran on at 300 W. That is the 19th Xid 79 on card 1 since Aug 20 and the 16th with
-  card 0 marked as needing a reboot. No Xid 79 on card 0 in the whole log.
+  card 0 marked as needing a reboot. No Xid 79 on card 0 in the whole log. Logs in `tmp/burn/` on the server.
 - Nov 30 16:14 boot after the owner worked on the cards (the 450 W card, VBIOS 95.02.18.00.E0, is still at 42:00, the
   600 W card, 95.02.3C.80.26, at 41:00). Both cards at full load without a fault: 16:16 to 16:24 at 300 W each, 16:25
   to 16:36 with card 0 at a 600 W limit (500 W, peak 561 W, 167 TFLOPS) and card 1 at 450 W (430 W, 168.6 TFLOPS).
