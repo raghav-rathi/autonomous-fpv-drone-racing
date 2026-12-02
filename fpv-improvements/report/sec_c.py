@@ -292,18 +292,7 @@ def unreal(D) -> str:
         total = ms["physics"] + ms["render"] + ms["detect"] + ms["estimator_policy"]
         slow = (f"It is also the slow one. A control step of {tm['slots']} simultaneous flights takes {total:.0f} ms on this card, "
                 f"{ms['render']:.0f} of them in the renderer, for 20 ms of flight{', so the samples are small' if small else ''}. ")  # fmt: skip
-    vids = []
-    for flight in (17, 0):
-        rel = f"results/exp/video/slalom_{flight}"
-        if not D.path(rel + ".mp4").exists():  # the videos are an extra: the section stands without them
-            continue
-        info = D.get(rel + ".json")
-        a, b = info["runs"]
-        vids.append(fig(D.video(rel + ".mp4", f"Slalom flight {flight} in Unreal on both estimators", rel + ".jpg"),
-                        f"<b>Slalom flight {flight} in Unreal, left on the published estimator and right on v6.</b> Above is the "
-                        f"pilot's view, the frame the detector gets. Below is a chase view with the true next gate in green. "
-                        f"On the published estimator the drone {ue_story(a)}. On v6 it {ue_story(b)}. The first "
-                        f"{info['seconds']:.0f} seconds are shown.", wide=True))  # fmt: skip
+    vids = video_figs(D)
     return (f"<p>The last level is the full system. Unreal renders the frames, the fine-tuned detector finds the gates, and the "
             f"published policy flies. {slow}{' '.join(repro)}</p>"
             + fig(paired_fig(res, "Three-lap rate in Unreal", lo=40),
@@ -312,10 +301,42 @@ def unreal(D) -> str:
             + paired_table(res, flights=True) + pooled + "".join(vids))  # fmt: skip
 
 
+VIDEOS = (("figure8", 0), ("split_s", 13), ("slalom", 0), ("slalom", 17))  # server/ue_pair_video.py, results/exp/video/
+VIDEO_NAME = {"figure8": "Figure-8", "slalom": "Slalom", "split_s": "Split-S"}
+ENDS = {1: "crashes into a gate", 2: "hits the ground", 3: "leaves the arena"}  # outcome codes of the per-flight results
+
+
+def video_figs(D) -> list[str]:
+    """One flight on both estimators in Unreal, per video of server/ue_pair_video.py. The videos are an extra: the
+    sections that show them stand without them."""
+    out = []
+    for block, flight in VIDEOS:
+        rel = f"results/exp/video/{block}_{flight}"
+        if not D.path(rel + ".mp4").exists():
+            continue
+        info = D.get(rel + ".json")
+        a, b = (dict(r, end=_video_end(D, block, flight, r)) for r in info["runs"])
+        own = ", flown by its own policy," if block == "split_s" else ","
+        out.append(fig(D.video(rel + ".mp4", f"{VIDEO_NAME[block]} flight {flight} in Unreal on both estimators", rel + ".jpg"),
+                       f"<b>{VIDEO_NAME[block]} flight {flight} in Unreal{own} published estimator on the left and v6 on the "
+                       f"right.</b> The top row is the pilot's view, the frame the detector gets. The bottom row is a chase view "
+                       f"with the true next gate in green. On the published estimator the drone {ue_story(a)}. On v6 it "
+                       f"{ue_story(b)}. The first {info['seconds']:.0f} seconds are shown.", wide=True))  # fmt: skip
+    return out
+
+
+def _video_end(D, block: str, flight: int, run: dict) -> str:
+    """How the flight of a video ended, from the per-flight Unreal results of the same run."""
+    d = D.opt(f"results/exp/unreal/{run['folder'].rsplit('/', 1)[-1]}/{block}.json")
+    if d and flight in d["idx"]:
+        return ENDS.get(d["per_flight"]["outcome"][d["idx"].index(flight)], "crashes")
+    return "crashes"
+
+
 def ue_story(r: dict) -> str:
-    """One Unreal flight of ue_pair_video.py in words."""
+    """One Unreal flight of ue_pair_video.py in words. ``end``: how a crashed flight ended."""
     if r["crashed"]:
-        return f"crashes after {r['flight_seconds']:.1f} s"
+        return f"{r.get('end', 'crashes')} after {r['flight_seconds']:.1f} s"
     if r["mean_speed_shown"] < 0.7:
         return f"holds still at {r['mean_speed_shown']:.1f} m/s and passes {r['gates_30s']} gates in its 30 seconds"
     return f"passes {r['gates_30s']} gates in its 30 seconds"
@@ -771,7 +792,7 @@ published number.</p>
     ["<code>tests/</code>", f"New. Kinematic bench and {test_count()} tests.", "The repository had check scripts run by hand and no test suite."],
 ], wrapfirst=True)}
 {callout("<p>In single precision on the RTX 4090 the closed-form gate pose is not exact to the last digit for near gates, and a few exact views are flagged as unusable. On a CPU it is exact. The geometry test therefore accepts a median error under 2 mm and a maximum under 1 cm. With detector noise on the corners I found no difference between the two.</p>", "", "One difference between machines")}
-<p>All of it is in the commits on top of <code>1e63a62</code>.</p>
+<p>All of it is in the commits on top of the tag <code>published</code>.</p>
 """
 
 
@@ -788,7 +809,6 @@ load test the owner asked for. This section is the account of that.</p>
 <li class="bad"><time>The next 28 minutes</time>My two queued jobs did not stop. JAX fell back to the CPU without an error, and the jobs held about 25 cores of a machine other people share until I noticed and killed them.</li>
 <li><time>18:56</time>With the owner's approval I ran <code>sudo systemctl reboot</code>. The machine answered pings afterwards but no port opened again. It had hung on the way down or on the way up.</li>
 <li><time>Nov 23, 09:00</time>Power cycle on site. Both cards are listed again and the kernel log shows no new fault.</li>
-<li><time>Nov 23, morning</time>Three web servers of other projects had been started by hand and did not come back with the machine. The owner asked me to start them again. I did, with the settings their own scripts and logs showed, and checked that each one answers.</li>
 <li class="bad"><time>Nov 24, 01:41 and 23:52</time>Xid 79 on card 1 twice, with no job of mine on the machine. My last GPU job had ended at 17:06 on Nov 23. The server was restarted at 10:04 in between.</li>
 <li class="bad"><time>Nov 30, 01:22</time>Xid 79 on card 1, three and a half days after a restart on Nov 26. CUDA fails on both cards until the next reboot.</li>
 <li class="bad"><time>Nov 30, 15:21</time>At the owner's request I capped both cards at 300 W and loaded both at once. Card 1 fell off the bus after 67 seconds, drawing its capped 300 W at 64 °C. Card 0 ran on at 300 W.</li>

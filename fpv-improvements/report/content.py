@@ -44,7 +44,7 @@ def hero(D) -> str:
             "estimator between the gate detector and the flight policy. The fixes are estimator code. "
             + ("The main results use the published networks, and a policy retrained on the fixed estimator is a separate test "
                "at the end." if retrained else "No network was retrained."))  # fmt: skip
-    meta = ["rl-experiments / fpv-racing at 1e63a62", "published policy and detector checkpoints", "one RTX 4090", "simulation only"]
+    meta = ["fpv-racing at the tag published", "published policy and detector checkpoints", "one RTX 4090", "simulation only"]
     stats = []
     s4 = _s4(D)
     if s4:

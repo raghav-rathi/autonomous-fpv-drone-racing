@@ -6,6 +6,7 @@ import functools
 import html
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 import svg
@@ -17,7 +18,7 @@ NAMES = {
 LAYOUTS = ["circuit", "clockwise", "figure8", "slalom", "climb_dive", "sprint_hairpin"]
 BLOCKS = ["random"] + LAYOUTS
 
-# Numbers quoted from the repository README (fpv-racing/README.md at commit 1e63a62).
+# Numbers quoted from the repository README (fpv-racing/README.md at the tag published).
 PUBLISHED = dict(
     teacher_tracks={  # three-lap rate, lap time [s], crashes per flight-minute with stick noise 0.2
         "circuit": (100.0, 4.73, 0.009), "clockwise": (100.0, 4.70, 0.008), "figure8": (100.0, 6.71, 0.059),
@@ -85,10 +86,11 @@ def ci(k: int, n: int) -> tuple[float, float, float]:
 
 @functools.cache
 def test_count() -> int:
-    """Tests that pytest collects in the repository's tests/ folder, counted now rather than quoted."""
+    """Tests that pytest collects in the repository's tests/ folder, counted now rather than quoted. Runs the
+    interpreter of the build, which has pytest."""
     root = Path(__file__).resolve().parents[2]
-    out = subprocess.run([str(root / "fpv-improvements/.venv-test/bin/python"), "-m", "pytest", "tests", "--collect-only", "-q",
-                          "-p", "no:cacheprovider"], cwd=root / "fpv-racing", capture_output=True, text=True).stdout  # fmt: skip
+    out = subprocess.run([sys.executable, "-m", "pytest", "tests", "--collect-only", "-q", "-p", "no:cacheprovider"],
+                         cwd=root / "fpv-racing", capture_output=True, text=True).stdout  # fmt: skip
     m = re.search(r"(\d+) tests? collected", out)
     if not m:
         raise RuntimeError(f"could not count the tests: {out[-300:]}")

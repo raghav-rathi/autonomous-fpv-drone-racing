@@ -182,7 +182,8 @@ Three-lap rate in %, noise x1. Result folders on the server under `runs/exp/`, m
   The builder, the bench scripts and this log follow the new layout. Paths below are relative to the repository root.
 - The work is committed on `main` on top of `1e63a62`. `origin` is the private repository
   `raghav-rathi/rl-fpv-racing`, `upstream` is `Abuudiii/rl-experiments`.
-- The comparison page counts changed lines against `1e63a62`, not against `HEAD`, so it builds the same after the commit.
+- The comparison page counts changed lines against the published commit, not against `HEAD`, so it builds the same
+  after the commit. In the public repository that commit is the tag `published`.
 - Not in the repository: `.venv-test`, the bench logs and the two clones of the model pages.
 - `.venv-test` is a plain venv with `numpy`, `jax`, `flax`, `optax`, `scipy` and `pytest`. It was created at the old
   path, so call `fpv-improvements/.venv-test/bin/python` directly and do not source its `activate` script.
@@ -292,10 +293,27 @@ Three-lap rate in %, noise x1. Result folders on the server under `runs/exp/`, m
   99.8, clockwise 98.0 to 100.0, figure eight 83.4 to 99.2, slalom 89.3 to 98.2, climb dive 91.6 to 95.5 (+41/-21,
   p 0.015), sprint hairpin 94.9 to 99.8.
 
+## The public repository (Dec 2)
+
+- `raghav-rathi/autonomous-fpv-drone-racing` has its own history. One commit imports `fpv-racing/` and `.gitignore`
+  as they are at `1e63a62` in `Abuudiii/rl-experiments` and carries the tag `published`. The nine commits of this work
+  follow, with only `fpv-racing/`, `fpv-improvements/` and `.gitignore` kept. The server's address, login and work-folder
+  path are replaced by `FPV_HOST` and `FPVW` in this log and in `server/`. The private `raghav-rathi/rl-fpv-racing`
+  keeps the original history.
+- Two more Unreal videos from the first 24 flights of `unreal/{base,v6}`, figure-8 flight 0 and split-S flight 13,
+  about 1.5 min on GPU 0. The split-S needs the new `ue_pair_video.py --acro`, which registers the acrobatic layouts
+  before the gates are rebuilt, as `stage6_unreal.py fly --acro` does, and films with the split-S chase camera. On the
+  published estimator the figure-8 flight crashes into a gate after 2.16 s and the split-S flight leaves the arena
+  after 3.7 s. v6 flies both for 30 s, 25 and 41 gates.
+- Both pages show the four videos (`sec_c.video_figs`) and count changed lines against the tag `published`.
+- `README.md`, `LICENSE` (MIT) and a GitHub Pages site: `docs/` plus the two pages and their PDFs, deployed by
+  `.github/workflows/pages.yml`. `docs/media/` holds GIFs and web MP4s of the videos, charts of the comparison page in
+  both themes and the social preview card.
+
 ## How the runs are made (GPU 0 only, one job at a time)
 
-Set `FPV_HOST` to `user@host` of the GPU server and `FPVW` to the work folder on it.
-`F=$FPVW` on the server, `. $F/env.sh` sets `FPVW`, `PY` and the caches.
+Set `FPV_HOST` to `user@host` of the GPU server and `FPVW` to the work folder on it. On the server `F=$FPVW`, and
+`. $F/env.sh` sets `FPVW`, `PY` and the caches.
 
 1. Sync: `rsync -a -e ssh --exclude __pycache__ --exclude .DS_Store --exclude runs --exclude third_party fpv-racing/ $FPV_HOST:$F/src/fpv-racing/`
    and `rsync -a -e ssh fpv-improvements/server/ $FPV_HOST:$F/bin/`, then `chmod +x $F/bin/*`.
@@ -308,7 +326,10 @@ Set `FPV_HOST` to `user@host` of the GPU server and `FPVW` to the work folder on
 5. Stage 5: `bin/queue_stage5.sh OUT BLOCK:FROM:TO [--est v6]` in slices of 256, then `scripts/pool_stage5.py OUT`.
 6. Unreal: `bin/unreal_pair.sh BLOCK [IDX] [TAG]` flies base and v6 on the same flights with 4 instances.
    `bin/ue_pair_video.py --a runs/exp/unreal/base --b runs/exp/unreal/v6 --block slalom --flights 0,17 --out runs/exp/video`
-   renders a side-by-side video from the flight records.
+   renders a side-by-side video from the flight records. The split-S adds `--acro`, its policy and `--batch 32`.
 7. Pull: `bash fpv-improvements/server/pull.sh` copies JSON, PNG, JPG and MP4 from `runs/exp` to `results/exp`.
 8. Report: `fpv-improvements/.venv-test/bin/python fpv-improvements/report/build.py` (add `--draft` while inputs are
    missing), output `report/out/fpv-racing-report.html`. `--page compare` builds `report/out/fpv-racing-comparison.html`.
+9. PDFs: `node fpv-improvements/report/pdf.mjs fpv-improvements/report/out/*.html` writes a PDF next to each page
+   (headless Chrome, `Page.printToPDF`, A4, backgrounds, margins 14 mm top and bottom and 12 mm at the sides, a window
+   1280 px wide). `CHROME` overrides the browser binary.

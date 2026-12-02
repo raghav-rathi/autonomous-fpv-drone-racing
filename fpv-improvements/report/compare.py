@@ -1,7 +1,7 @@
 """The comparison page: the published work and this work side by side, mostly in pictures.
 
 Built by `build.py --page compare` from the same result files, style sheet and charts as the full report
-(content.py). Grey is always the published repository at commit 1e63a62, magenta this work.
+(content.py). Grey is always the published pipeline, the tag `published` of this repository, magenta this work.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from sec_b import FIX_LABEL, FIX_ORDER
 
 TITLE_PLAIN = "The published FPV racing pipeline and v6, side by side"
 REPO = Path(__file__).resolve().parents[2]  # the repository root
-BASE = "1e63a62"  # the published commit this work starts from
+BASE = "published"  # the tag on the commit that imports the published pipeline this work starts from
 FULL = "fpv-racing-report.html"  # the full report, built into the same folder
 
 # fix: (name, what the published estimator did, what v6 does)
@@ -113,9 +113,9 @@ def hero(D) -> str:
                     f'<p class="d">{s["d"]}</p></div>' for s in stats)  # fmt: skip
     return f"""<header class="hero"><div class="hero-inner">
 <div><p class="eyebrow">Before and after</p><h1>The published pipeline and v6, <em>on the same flights</em></h1>
-<p class="lead">This page sets the repository you gave me next to what I did with it. Grey is the published work at
-commit 1e63a62 and magenta is this work. Each pair of numbers comes from the same flights, flown once on the published
-state estimator and once on the changed one, v6.</p>
+<p class="lead">This page sets the published FPV racing pipeline next to estimator v6. Grey is the published work and
+magenta is v6. Each pair of numbers comes from the same flights, flown once on the published state estimator and once
+on v6.</p>
 <ul class="meta"><li>published policy and detector, unchanged</li><li>estimator code only</li><li>one RTX 4090</li><li>simulation only</li></ul></div>
 <div class="wf">
 <div class="wfrow"><p class="wfk"><b>Published estimator</b><span>{both + won} of 1,000 flights do not finish three laps</span></p>{left}</div>
@@ -138,7 +138,7 @@ def glance(D) -> str:
 a pipeline of a detector network, written code that turns detections into a state, and a flight policy. This work
 changes only the written code.</p>
 <div class="sides wide">
-<div class="side"><p class="k">Before, commit 1e63a62</p><h3>The published work</h3>
+<div class="side"><p class="k">Before, the tag published</p><h3>The published work</h3>
 <ul>
 <li>A teacher that flies from exact state, camera students that copy it, and the perception pipeline.</li>
 <li>Checkpoints for all of them on two model pages.</li>
@@ -229,18 +229,7 @@ camera students{"" if len(named) == 6 else ", and I did not rerun the six named 
 
 
 def same_flight(D) -> str:
-    out = []
-    for flight in (17, 0):
-        rel = f"results/exp/video/slalom_{flight}"
-        info = D.get(rel + ".json")
-        if not info:
-            continue
-        a, b = info["runs"]
-        out.append(fig(D.video(rel + ".mp4", f"Slalom flight {flight} in Unreal on both estimators", rel + ".jpg"),
-                       f"<b>Slalom flight {flight} in Unreal, published estimator on the left and v6 on the right.</b> The top row is "
-                       f"the pilot's view, the frame the detector gets. The bottom row is a chase view with the true next gate in "
-                       f"green. On the published estimator the drone {sec_c.ue_story(a)}. On v6 it {sec_c.ue_story(b)}. The first "
-                       f"{info['seconds']:.0f} seconds are shown.", wide=True))  # fmt: skip
+    out = sec_c.video_figs(D)
     for key, name in (("figure8", "figure-8"), ("slalom", "slalom")):
         rp = D.get(f"results/exp/replay/replay_{key}_x1.json")
         if not rp:
@@ -485,7 +474,7 @@ def repo(D) -> str:
     ]  # fmt: skip
     est_added, est_comments = estimator_lines()
     return f"""
-<p class="lede">The work is the commits on top of <code>{BASE}</code>. Run <code>git diff {BASE} -- fpv-racing</code> to
+<p class="lede">The work is the commits on top of the tag <code>{BASE}</code>. Run <code>git diff {BASE} -- fpv-racing</code> to
 read the code changes.</p>
 {table(["", "Before", "Now"], [[f"<b>{a}</b>", f'<span class="was">{b}</span>', c] for a, b, c in aspects], wrapfirst=True)}
 {fig(chart, f"<b>What changed in <code>fpv-racing/</code>.</b> {sum(r[1] for r in mod):,} lines added and {sum(r[2] for r in mod)} removed in {len(mod)} existing files, and {sum(r[1] for r in new):,} lines in {len(new)} new files. Of the {est_added} lines added to the estimator, {est_comments} are comments that say what an option is for and what it measured.")}
@@ -500,17 +489,17 @@ points ran a week later.</p>
 <li><time>Nov 22, daytime</time>A work folder on the server, the environment, the checkpoints. The teachers rerun and match. The published pipeline measured on 2,048 flights per track, and its failed flights traced step by step.</li>
 <li class="bad"><time>Nov 22, 16:27</time>One of the two graphics cards drops off the bus under my load. The reboot hangs and the server is unreachable until the next morning.</li>
 <li><time>Night</time>With no server I build a kinematic bench on the laptop and develop nine estimator fixes on it, each off by default, with tests.</li>
-<li><time>Nov 23, 09:00</time>The server is back. I restart the three web servers that did not come up, at your request.</li>
+<li><time>Nov 23, 09:00</time>The server is back.</li>
 <li><time>Nov 23, morning</time>Closed loop, rounds 1 to 3. The bench preset loses figure-8 flights to a half-turn twin, which the entry-side prior fixes. The slalom still hovers, which the standstill rule fixes.</li>
 <li><time>Nov 23, midday</time>The same flights with the real detector, on rendered frames and in Unreal. Ablation, known start, videos.</li>
 <li class="bad"><time>Nov 23, 13:00 to 15:15</time>The split-S check fails. Two faults found and repaired, one at the noise-model level and one in Unreal.</li>
 <li><time>Nov 23, 15:18 to 17:06</time>Every run on the v6 side repeated with the final preset.</li>
 <li><time>Nov 23, 17:27</time>The full report built. The tests pass on the laptop and on the server.</li>
 <li><time>Nov 23, evening</time>This page, from the same result files.</li>
-<li class="bad"><time>Nov 30, afternoon</time>At your request, load tests of both cards. Card 1 drops off the bus at 300 W per card. After you worked on the cards, both run 19 minutes at full load without a fault.</li>
+<li class="bad"><time>Nov 30, afternoon</time>Load tests of both cards at the owner's request. Card 1 drops off the bus at 300 W per card. After the owner worked on the cards, both run 19 minutes at full load without a fault.</li>
 <li><time>Dec 1, 18:44 to 22:49</time>On card 0, a faster relock, traces of the flights v6 loses and of the split-S dive, and both policies trained again on v6 and flown at every level.</li>
 <li><time>Dec 1, 22:49 to Dec 2, 13:21</time>240 Unreal flights per track on both estimators, then the rest of the synthetic-renderer flights. No GPU fault in the 18.6 hours of runs.</li>
-<li><time>Dec 2, afternoon</time>Both pages rebuilt from the new result files.</li>
+<li><time>Dec 2, afternoon</time>Both pages rebuilt from the new result files, with two more flights recorded in Unreal on both estimators, a figure-8 and a split-S.</li>
 </ul>
 """
 
@@ -535,7 +524,7 @@ python scripts/compare_runs.py runs/exp/stage4/base/eval_x1.json runs/exp/stage4
 
 def sections(D) -> list[tuple[str, str, str]]:
     return [
-        ("glance", "What you gave me and what is there now", glance(D)),
+        ("glance", "What was published and what is there now", glance(D)),
         ("repro", "The baseline holds", repro(D)),
         ("same", "One flight, both estimators", same_flight(D)),
         ("levels", "Before and after at every level", levels(D)),

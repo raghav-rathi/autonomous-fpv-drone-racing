@@ -2,7 +2,7 @@
 
     cd fpv-racing
     PY=../fpv-improvements/.venv-test/bin/python
-    rm -rf /tmp/fpv_orig && mkdir -p /tmp/fpv_orig && git -C .. archive 1e63a62 fpv-racing/fpv | tar -x -C /tmp/fpv_orig
+    rm -rf /tmp/fpv_orig && mkdir -p /tmp/fpv_orig && git -C .. archive published fpv-racing/fpv | tar -x -C /tmp/fpv_orig
     $PY ../fpv-improvements/tests/identity_check.py run /tmp/fpv_orig/fpv-racing /tmp/fpv_orig/out.npz   # published code
     $PY ../fpv-improvements/tests/identity_check.py run . /tmp/fpv_orig/new.npz                           # this tree
     $PY ../fpv-improvements/tests/identity_check.py compare /tmp/fpv_orig/out.npz /tmp/fpv_orig/new.npz

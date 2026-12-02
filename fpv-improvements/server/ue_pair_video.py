@@ -7,6 +7,14 @@ Takes the flight records of `scripts/stage6_unreal.py fly` (rec/<block>_*.npz), 
 from the stage-4 batch as `fly` does, renders the pilot's view and a chase view of both flights in Unreal and writes
 <out>/<block>_<flight>.mp4 (left run A, right run B, 25 frames per second), a poster frame and a small JSON.
 Run from the project root, on the GPU the renderer may use.
+
+The split-S flies its own policy from a batch of 32 with the acrobatic layouts registered, as `unreal_pair.sh` runs it:
+
+    python ue_pair_video.py --a runs/exp/unreal/base --b runs/exp/unreal/v6 --block split_s --flights 13 --acro \
+        --policy runs/percep/policy/train/est_acro_v5/ckpt_eval1.pkl --batch 32 --out runs/exp/video
+
+With --acro the chase view is `stage6_unreal.acro_chase_camera` (world-frame camera that stays on the drone through
+the inverted dive) instead of `render_airsim.chase_camera`, which follows the body heading and turns around in it.
 """
 
 from __future__ import annotations
@@ -65,6 +73,7 @@ def main():
     ap.add_argument("--flights", default="0")
     ap.add_argument("--seconds", type=float, default=14.0)
     ap.add_argument("--policy", default="runs/percep/policy/train/est_rand_v5/ckpt_latest.pkl")
+    ap.add_argument("--acro", action="store_true", help="acrobatic layouts (split_s): register fpv.acro, acro chase camera")
     ap.add_argument("--seed", type=int, default=7000)
     ap.add_argument("--batch", type=int, default=2048)
     ap.add_argument("--thr", type=float, default=0.3)
@@ -73,6 +82,10 @@ def main():
     ap.add_argument("--crf", type=int, default=29)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
+    if a.acro:
+        from fpv import acro
+
+        acro.register()  # before flight_gates lists track.SCENARIOS, as `stage6_unreal.py fly --acro` does
     import flight_video
     import imageio.v2 as imageio
     from PIL import Image
@@ -104,6 +117,11 @@ def main():
             oc = int((z["outcome"][:, j] * z["ended"][:, j]).sum())
             meta.append(dict(flight=flight, name=name, crashed=oc > 0, flight_seconds=alive / 50, gates_30s=int(z["passed"][:, j].sum()),
                              speed=np.linalg.norm(z["vel"][s, j], axis=-1), frames=len(starts)))  # fmt: skip
+    if a.acro:
+        import stage6_unreal
+
+        cams = [(rec["pos"], stage6_unreal.acro_chase_camera(rec, *size, ra.TP_HFOV_DEG)) for rec in records]
+        ra.chase_camera = lambda pos, *args, **kw: next((*c, {"camera": "acro_chase_camera"}) for p, c in cams if p is pos)
     frames, _ = flight_video.render_records(records, ["fpv", "chase"], size, [a.gpu], 2, "stock", ra.DRONE_SCALE, highlight=("chase",))
     W, H = size
     for fi, flight in enumerate(flights):
