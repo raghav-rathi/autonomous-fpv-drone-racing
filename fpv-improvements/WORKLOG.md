@@ -212,9 +212,10 @@ Three-lap rate in %, noise x1. Result folders on the server under `runs/exp/`, m
   Flights v6 loses against the published estimator and wins from it: climb dive 77 and 268, slalom 21 and 430,
   figure eight 13 and 425. On climb dive all 77 go wrong right after a true gate pass, 70 of them after two gates. The
   middle half end between 3.1 and 3.4 s, 43 on the ground and 33 out of bounds. v6 starts 75 of them with the wrong list index, the published
-  estimator 38. v6's shown gate goes wrong at the second pass (median step 88) and the index is right again only at
-  step 159, as the flight ends. In plan view climb dive maps onto itself under a half turn (gate 0 onto 3, 1 onto 4,
-  2 onto 5), only the heights differ. The faster relock in `remaining.sh` tests this directly.
+  estimator 38. v6's shown gate goes wrong at the second pass (median step 88). The "index right again at step 159"
+  first written here counted steps after the flight had ended, where `wrong` is false; the traces of Dec 1 below
+  measure it while the flight lasts. In plan view climb dive maps onto itself under a half turn (gate 0 onto 3, 1
+  onto 4, 2 onto 5), only the heights differ. The faster relock in `remaining.sh` tests this directly.
 - One climb-dive trace of 2,048 flights had not finished after 17 minutes on 16 CPU cores, against 31 s on the GPU.
   I stopped it when another project started CPU jobs at 03:24. The traces wait for the GPU.
 - The full-report PDF of Nov 23 lacked the figure-8 and slalom failure sheets. They load lazily and that print never
@@ -222,6 +223,53 @@ Three-lap rate in %, noise x1. Result folders on the server under `runs/exp/`, m
   bottom and 12 mm at the sides as before, window 1280 px wide). The comparison PDF comes out as before, the full
   report now has the two sheets.
 - After a reboot: `bin/job remaining -- $FPVW/bin/remaining.sh` (GPU 0 only).
+
+## The open items run (Nov 30 to Dec 1)
+
+- Nov 30 15:15, at the owner's request: load test on both cards (bf16 matmuls in JAX, `nvidia-smi` every second).
+  Card 0 alone 163.6 TFLOPS at 450 W, 135.8 at 300 W (17% less). Both at 300 W: card 1 Xid 79 at 15:21:05, 67 s in,
+  at 299-301 W and 64 °C, card 0 ran on at 300 W. That is the 19th Xid 79 on card 1 since Aug 20 and the 16th with
+  card 0 marked as needing a reboot. No Xid 79 on card 0 in the whole log.
+- Nov 30 16:14 boot after the owner worked on the cards (the 450 W card, VBIOS 95.02.18.00.E0, is still at 42:00, the
+  600 W card, 95.02.3C.80.26, at 41:00). Both cards at full load without a fault: 16:16 to 16:24 at 300 W each, 16:25
+  to 16:36 with card 0 at a 600 W limit (500 W, peak 561 W, 167 TFLOPS) and card 1 at 450 W (430 W, 168.6 TFLOPS).
+  Limits back to 450 W afterwards. Logs in `tmp/burn2/`, `tmp/burn4/` on the server.
+- Dec 1 18:44 `bin/job remaining -- $FPVW/bin/remaining.sh` started on card 0.
+- Faster relock, v6 with `reloc_evidence=5.0` (`runs/exp/stage4/v6_ev5`, `runs/exp/acro/v6_ev5`), against v6 on the
+  same flights: climb dive 95.3 to 96.1 (+22/-6, p 0.004), sprint hairpin +10/-4, slalom +17/-13, figure eight
+  +14/-13, seven track sets pooled +72/-45 (p 0.016); split-S exact corners +2/-0, detector noise +10/-2 (p 0.039).
+  No track set worse by more than chance. Not put in the preset: every other run used v6 as it is, and Unreal has not
+  flown it.
+- Traces of the evaluated flights (`diag_lost.sh`): 154 random and 1,469 layout flights, the flights the two
+  estimators end differently at x1. All pass as many gates as in `eval_x1.json` but one random flight on v6.
+  `scripts/diag_pair.py` (new) counts how they start. v6 loses 146: it starts 113 with the wrong next gate (the
+  published estimator 66 of the same flights, all completed), in 77 of them the gate after the one in front, and 77
+  end before v6 has the index right (named tracks: median end 3.3 s). 77 of the 146 are climb dive, 76 of them wrong
+  at the start (`climb_dive_x1_v6_lost_*`, `diag_belief_plot.py --layout`). The published estimator loses 1,477: it
+  starts 1,214 wrong and 926 of those end before it has the index right. v6 starts 338 of them wrong and puts all
+  right (named tracks: median 1.1 s).
+- Split-S traces (`diag_acro.sh`), v6 with and without the course-order prior (`order_weight=0.15`), on the flights of
+  `acro_est.py`. Exact corners: all 2,048 end as in the evaluation and last as long, 2,043 pass as many gates.
+  Detector noise: 2,047 end the same way (three laps or not), 2,040 last as long, 1,900 pass as many gates (130 of the
+  other 148 differ by 1 or 2 gates, late in flights of 36 to 40 gates). With exact corners the prior loses 31 flights against v6
+  and wins 4. Of the 31, 30 start in front of G1 (the high gate, gates numbered from 1) with one gate in view; v6
+  names it G1, the prior G6 (15), G4 (9) or G3 (6). The drone passes G1 at 1.0 s, 23 end before the belief is right,
+  median end 2.8 s, 25 in a gate. With detector noise: 21 lost, 7 won, the same pattern.
+- Training `est_rand_v6` (`train_v6.sh rand`): 3.36e5 steps/s on card 0, 9,536 iterations, 7,464 s.
+- Retrained general policy ("p6", `runs/percep/policy/train/est_rand_v6/ckpt_latest.pkl`, copied with its config and
+  training log to `results/train/est_rand_v6/`) against the published policy, both on v6, the same flights
+  (`runs/exp/stage4/p6`): mean failure over the seven track sets 0.82 to 0.52% exact corners, 1.40 to 0.99% detector
+  noise, 3.01 to 2.37% twice the noise; pooled x1 +176/-118 (p 0.0009). Climb dive 95.3 to 99.3 (+90/-8; exact
+  corners 95.7 to 99.95, 2,047 of 2,048, +88/-0), slalom 98.3 to 99.3 (+33/-14, p 0.008); sprint hairpin 99.0 to 97.6 (+15/-44,
+  p 0.0002), figure eight exact corners 99.8 to 99.0 (+4/-20, p 0.0015), random 99.1 to 98.7 (+13/-21, p 0.23). Mean
+  lap 1.3% longer (circuit 4.84 to 5.11 s). Synthetic renderer, random 0:1024 (`stage5/p6`, pooled by hand with
+  `scripts/pool_stage5.py runs/exp/stage5/p6`, which `remaining.sh` does not run): 98.9 against 99.4 (+4/-9, p 0.27).
+  Unreal: slalom 48 of 48, figure eight 24 of 24, as v6 with the published policy.
+- Retrained split-S policy (`train_v6.sh acro`, 2,200 iterations, 1,871 s, `results/train/est_acro_v6/`): exact
+  corners 99.0 to 99.5 (+15/-6, p 0.078), detector noise 98.3 to 98.8 (+28/-19, p 0.24), laps 4.61 to 4.39 s, crashes
+  in the dive 8 to 3 (x1). Unreal 23 of 24, the same as v6 with the published split-S policy.
+- 22:49 the Unreal runs of 240 flights per track started (`unreal_pair.sh ... _big`), about 32 s per flight with four
+  instances.
 
 ## How the runs are made (GPU 0 only, one job at a time)
 

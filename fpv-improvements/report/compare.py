@@ -80,7 +80,7 @@ def levels_data(D) -> dict:
         acro=sec_c.paired(D, "results/exp/acro/base/acro_est_x1.json", "results/exp/acro/v6/acro_est_x1.json")["split_s"],
         synth=sec_c.paired(D, "results/exp/stage5/base/pooled.json", "results/exp/stage5/v6/pooled.json")["random"],
         unreal=sec_c.unreal_paired(D),
-        unreal_split=sec_c.paired(D, "results/exp/unreal/base/split_s.json", "results/exp/unreal/v6/split_s.json")["split_s"],
+        unreal_split=sec_c.unreal_paired(D, tracks=("split_s",))["split_s"],
     )  # fmt: skip
 
 
@@ -147,8 +147,9 @@ unseen random tracks, {p["synth_named"]["mean"]}% on the six named tracks.</li>
 <ul>
 <li>The repository rebuilt on one RTX 4090, and its published numbers checked.</li>
 <li>The cause of the lost flights found in the written state estimator.</li>
-<li>{len(FIX_ORDER)} fixes in the estimator, switched on by <code>--est v6</code> and off by default. No network retrained.</li>
+<li>{len(FIX_ORDER)} fixes in the estimator, switched on by <code>--est v6</code> and off by default. The comparison uses the published networks.</li>
 <li>Both estimators measured on the same {n:,} flights and at two levels with the real detector.</li>
+{"<li>The policy retrained on v6 with the published recipe, as a separate test.</li>" if D.opt("results/exp/stage4/p6/eval_x1.json") else ""}
 <li>{test_count()} tests, a flight-by-flight comparison tool, belief traces and pinned requirements.</li>
 </ul></div>
 </div>
@@ -158,7 +159,9 @@ unseen random tracks, {p["synth_named"]["mean"]}% on the six named tracks.</li>
 <div class="box changed"><div class="k">Written code, changed</div><div class="t">Geometry</div><div class="s">Corners to range and heading.</div></div>
 <div class="box changed"><div class="k">Written code, changed</div><div class="t">State estimator</div><div class="s">Which gate is next, speed and tilt.</div></div>
 <div class="box"><div class="k">PPO, unchanged</div><div class="t">Flight policy</div><div class="s">Thrust and three body rates.</div></div>
-</div>''', "<b>What changed.</b> The detector and the policy are the published checkpoints in every number on this page. Only the two written parts between them differ.", wide=True)}
+</div>''', "<b>What changed.</b> The detector and the policy are the published checkpoints in every number on this page"
+     + (" outside the section on a retrained policy" if D.opt("results/exp/stage4/p6/eval_x1.json") else "")
+     + ". Only the two written parts between them differ.", wide=True)}
 """
 
 
@@ -341,23 +344,65 @@ def open_points(D) -> str:
     cd = res["climb_dive"]
     kn = sec_c.paired(D, "results/exp/stage4/v6/eval_x1.json", "results/exp/stage4/v6/eval_x1_known.json", optional=True)
     known = f" Told which gate comes first, v6 completes {pct(kn['climb_dive']['b_3laps'])} of the same flights." if kn else ""
+    ev = sec_c.paired(D, "results/exp/stage4/v6/eval_x1.json", "results/exp/stage4/v6_ev5/eval_x1.json", optional=True)
+    relock = (f" Letting v6 change its mind sooner, a faster relock, wins {ev['climb_dive']['gained']} of its flights back and "
+              f"loses {ev['climb_dive']['lost']}." if ev else "")  # fmt: skip
     won, lost = sum(r["gained"] for r in res.values()), sum(r["lost"] for r in res.values())
+    lp = [D.opt(f"results/exp/diag_lost/{b}_x1_pair.json") for b in ("random", "layouts")]
+    traced = "They are real flights and I have not traced them all."
+    if all(lp):
+        w = sum(p["lost_by_b"]["v6"]["wrong_at_start"] for p in lp)
+        never = sum(p["lost_by_b"]["v6"]["never_right"] for p in lp)
+        traced = f"Traced, {w} of them start with the wrong next gate, and in {never} v6 has not put it right when the flight ends."
     sp = L["unreal_split"]
     wall = [D.get(f"results/exp/stage4/{r}/eval_x1.json")["wall_s"] for r in ("base", "v6")]
 
     def card(tag, head, body):
         return f'<div class="fix"><span class="tag">{tag}</span><h4>{head}</h4><p>{body}</p></div>'
 
+    p6 = sec_c.paired(D, "results/exp/stage4/v6/eval_x1.json", "results/exp/stage4/p6/eval_x1.json", optional=True)
+    if p6:
+        lose = [NAMES[n].lower() for n, r in sec_c.ordered(p6).items() if r["p_mcnemar"] < 0.05 and r["gained"] < r["lost"]]
+        policy_card = card("limit", "One training run", "The policy retrained on v6, below, is one run of the published recipe"
+                           + (f". It loses on the {' and the '.join(lose)}" if lose else "")
+                           + ", and part of each difference may come from the run. Everything above uses the published policy.")  # fmt: skip
+    else:
+        policy_card = card("limit", "The policy was not retrained", "It learned to fly on the published estimator and its errors. The numbers show what the estimator alone buys.")
+
     return f"""
 <p class="lede">The comparison is not all one way. These are the places where v6 does not help, or costs something.</p>
 <div class="fixes wide">
-{card("open", f"The climb and dive stays at {pct(cd['b_3laps'])}", f"Four of its legs look the same from the first two gates, so the camera cannot tell where the lap starts. No estimator rule can supply that.{known}")}
-{card("cost", f"v6 loses {lost} flights the published estimator completed", f"That is against {won:,} flights won, on the seven six-gate track sets with the detector noise model. They are real flights and I have not traced them all.")}
+{card("open", f"The climb and dive stays at {pct(cd['b_3laps'])}", f"Four of its legs look the same from the first two gates, so the camera cannot tell where the lap starts. No estimator rule can supply that.{known}{relock}")}
+{card("cost", f"v6 loses {lost} flights the published estimator completed", f"That is against {won:,} flights won, on the seven six-gate track sets with the detector noise model. {traced}")}
 {card("level", "No gain on the split-S in Unreal", f"v6 completes {sec_c.n3(sp, 'b')} of {sp['flights']} flights there and the published estimator {sec_c.n3(sp, 'a')}. An earlier version of v6 crashed in the dive, and two changes came out of that. At the noise-model level v6 is ahead on this track, {pct(L['acro']['a_3laps'])} to {pct(L['acro']['b_3laps'])}.")}
 {card("cost", f"Bulk evaluation takes {100 * (wall[1] / wall[0] - 1):.0f}% longer", f"The noise-model run of all seven track sets took {wall[1]:.0f} s on v6 and {wall[0]:.0f} s on the published estimator. For one drone the step time is the same.")}
-{card("limit", "The policy was not retrained", "It learned to fly on the published estimator and its errors. The numbers show what the estimator alone buys.")}
+{policy_card}
 {card("limit", "Simulation only, small Unreal samples", "Nothing here has flown. The Unreal runs have 24 or 48 flights per track in one scene, so they check the direction and the noise-model level carries the statistics.")}
 </div>
+"""
+
+
+def policy(D) -> str:
+    """The policy retrained on v6 against the published policy on v6, and the published system, the same flights."""
+    levels = sec_c.retrained_levels(D)
+    x1 = sec_c.paired(D, "results/exp/stage4/v6/eval_x1.json", "results/exp/stage4/p6/eval_x1.json", optional=True)
+    if not levels or not x1:
+        return ""
+    x1 = sec_c.ordered(x1)
+    nx = next(vp for label, _, vp in levels if label == "Noise model, detector noise")
+    best = max(x1, key=lambda n: x1[n]["gained"] - x1[n]["lost"])
+    worst = min(x1, key=lambda n: x1[n]["gained"] - x1[n]["lost"])
+    chart = sec_c.paired_fig(x1, "Three-lap rate on v6, published policy against the policy retrained on v6", lo=90,
+                             names=("published policy", "retrained policy"))  # fmt: skip
+    return f"""
+<p class="lede">Everything above uses the published policy. As a separate test I trained the policy again on v6 with the
+published recipe and flew the same flights.</p>
+{fig(chart, "<b>Published policy against the retrained policy, both on v6,</b> detector noise model, 2,048 flights per track set, with 95% intervals.")}
+{sec_c.retrained_table(levels)}
+<p>Over the seven track sets with the detector noise model the retrained policy wins {nx["gained"]} flights from the
+published policy on v6 and loses {nx["lost"]}, {sec_c.p_text(nx["p"])}. The {NAMES[best].lower()} goes from
+{pct(x1[best]["a_3laps"])} to {pct(x1[best]["b_3laps"])}, and the {NAMES[worst].lower()} the other way, from
+{pct(x1[worst]["a_3laps"])} to {pct(x1[worst]["b_3laps"])}.</p>
 """
 
 
@@ -445,7 +490,7 @@ P=runs/percep/policy/train/est_rand_v5/ckpt_latest.pkl
 python scripts/eval_est.py --policy $P --conditions x1 --out runs/exp/stage4/base
 python scripts/eval_est.py --policy $P --conditions x1 --out runs/exp/stage4/v6 --est v6
 python scripts/compare_runs.py runs/exp/stage4/base/eval_x1.json runs/exp/stage4/v6/eval_x1.json</code></pre>
-{callout("<p>Card 1 of the server has logged the same fault 18 times between Aug 20 and Nov 30, three of them after Nov 22 while none of my jobs ran. In 15 of the 18 card 0 needed a reboot too. It needs a look before anyone depends on the machine.</p>", "warn", "One thing that is not about the code")}
+{callout("<p>Card 1 of the server has logged the same fault 19 times between Aug 20 and Nov 30, four of them after Nov 22. One of those came in a load test at 300 W per card, far below what the power supply is rated for, which points at the card, its cable or its slot. In 16 of the 19 card 0 needed a reboot too. After the owner worked on the cards on Nov 30 they ran 19 minutes at full load without a fault, which is too short to call it fixed.</p>", "warn", "One thing that is not about the code")}
 """
 
 
@@ -457,6 +502,7 @@ def sections(D) -> list[tuple[str, str, str]]:
         ("levels", "Before and after at every level", levels(D)),
         ("inside", "What changed inside the estimator", inside(D)),
         ("open", "What v6 does not fix", open_points(D)),
+        *([("policy", "A policy trained on v6", p)] if (p := policy(D)) else []),
         ("repo", "The repository, before and after", repo(D)),
         ("timeline", "What I did, in order", timeline(D)),
         ("more", "Where the detail is", more(D)),

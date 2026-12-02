@@ -38,9 +38,12 @@ def _count(r, side: str) -> str:
 
 
 def hero(D) -> str:
+    retrained = D.opt("results/exp/stage4/p6/eval_x1.json") is not None
     lead = ("The repository teaches a simulated quadrotor to race through gates from its camera. I rebuilt it on a workstation "
             "with two RTX 4090s, checked its published numbers, and traced the failures of its newest system to the written state "
-            "estimator between the gate detector and the flight policy. The fixes are estimator code. No network was retrained.")  # fmt: skip
+            "estimator between the gate detector and the flight policy. The fixes are estimator code. "
+            + ("The main results use the published networks, and a policy retrained on the fixed estimator is a separate test "
+               "at the end." if retrained else "No network was retrained."))  # fmt: skip
     meta = ["rl-experiments / fpv-racing at 1e63a62", "published policy and detector checkpoints", "one RTX 4090", "simulation only"]
     stats = []
     s4 = _s4(D)
@@ -74,8 +77,9 @@ def summary(D) -> str:
         ("Rebuild", "One folder on a shared workstation: Python, JAX, Crazyflow, Unreal, the published checkpoints."),
         ("Reproduce", "The teachers and the pipeline, on one RTX 4090 instead of six H100s."),
         ("Diagnose", f"What the estimator believed at every step of {traced:,} failed flights."),
-        ("Fix", f"{n_fix} options in the written estimator, all off by default. No network retrained."),
-        ("Verify", "The same flights on both estimators, at three levels of test."),
+        ("Fix", f"{n_fix} options in the written estimator, all off by default."),
+        ("Verify", "The same flights on both estimators at three levels of test"
+                   + (", then a policy retrained on v6." if D.opt("results/exp/stage4/p6/eval_x1.json") else ".")),
     ]
     items = []
     rc = D.get("results/repro/teacher_circuit.json")
@@ -117,22 +121,34 @@ def summary(D) -> str:
         tracks = " and ".join("the " + NAMES[t].lower() for t in ue)
         items.append(f"<b>In Unreal</b>, on {n} flights of {tracks}, the published estimator completes {a3} and v6 {b3}. "
                      f"v6 wins {won} flights and loses {lost or 'none'}, {sec_c.p_text(compare_runs.mcnemar_exact(won, lost))}.")  # fmt: skip
-    sp = [D.opt(f"results/exp/unreal/{r}/split_s.json") for r in ("base", "v6")]
+    sp = sec_c.unreal_paired(D, tracks=("split_s",))
     ac = sec_c.paired(D, "results/exp/acro/base/acro_est_x1.json", "results/exp/acro/v6/acro_est_x1.json", optional=True)
-    if all(sp) and ac:
-        a, b = sp
-        r = ac["split_s"]
-        a3, b3 = round(a["frac_3_laps"] * a["flights"]), round(b["frac_3_laps"] * b["flights"])
+    if sp and ac:
+        s, r = sp["split_s"], ac["split_s"]
+        a3, b3 = sec_c.n3(s, "a"), sec_c.n3(s, "b")
         other = "as the published estimator does" if a3 == b3 else f"the published estimator {a3}"
         items.append(f"<b>The split-S, the acrobatic track with its own policy, changed the preset.</b> An earlier version of "
-                     f"v6 crashed in its dive. v6 as it stands completes {b3} of {b['flights']} Unreal flights there, {other}, "
+                     f"v6 crashed in its dive. v6 as it stands completes {b3} of {s['flights']} Unreal flights there, {other}, "
                      f"and at the noise-model level it goes from {pct(r['a_3laps'])} to {pct(r['b_3laps'])}.")  # fmt: skip
     if s4:
         cd = s4[2]["climb_dive"]
         kn = sec_c.paired(D, "results/exp/stage4/v6/eval_x1.json", "results/exp/stage4/v6/eval_x1_known.json")
         known = f" Told which gate comes first, v6 completes {pct(kn['climb_dive']['b_3laps'])} of the same flights." if kn else ""
+        ev = sec_c.paired(D, "results/exp/stage4/v6/eval_x1.json", "results/exp/stage4/v6_ev5/eval_x1.json", optional=True)
+        relock = (f" Letting v6 give up a wrong belief sooner wins {ev['climb_dive']['gained']} of its flights back and loses "
+                  f"{ev['climb_dive']['lost']}." if ev else "")  # fmt: skip
         items.append(f"<b>The climb and dive stays at {pct(cd['b_3laps'])}.</b> Four of its legs look the same from the first two "
-                     f"gates, so the camera cannot tell where the lap starts.{known}")  # fmt: skip
+                     f"gates, so the camera cannot tell where the lap starts.{known}{relock}")  # fmt: skip
+    p6 = sec_c.paired(D, "results/exp/stage4/v6/eval_x1.json", "results/exp/stage4/p6/eval_x1.json", optional=True)
+    if p6:
+        p6 = sec_c.ordered(p6)
+        best = max(p6, key=lambda n: p6[n]["gained"] - p6[n]["lost"])
+        lose = [NAMES[n].lower() for n, r in p6.items() if r["p_mcnemar"] < 0.05 and r["gained"] < r["lost"]]
+        mf = [sec_c.mean_fail(D.get(f"results/exp/stage4/{r}/eval_x1.json")) for r in ("v6", "p6")]
+        items.append(f"<b>A policy retrained on v6</b> with the published recipe fails {mf[1]:.2f}% of the noise-model flights on "
+                     f"average, against {mf[0]:.2f}% for the published policy on v6. It gains most on the {NAMES[best].lower()}, "
+                     f"{pct(p6[best]['a_3laps'])} to {pct(p6[best]['b_3laps'])}"
+                     + (f", and loses on the {' and the '.join(lose)}." if lose else "."))  # fmt: skip
     items.append("<b>One graphics card failed under my load on the first evening</b> and the server was down until the next "
                  "morning. Every job since runs on the other card through a wrapper that refuses to start on a faulty GPU.")  # fmt: skip
     return f"""
@@ -164,20 +180,50 @@ def limits(D) -> str:
         lat_txt = (f"For one drone the difference does not show. Detector, estimator and policy together take {b:.2f} ms per "
                    f"frame with v6 and {a:.2f} ms with the published estimator on this card, and a control step is 20 ms. "
                    f"The README gives {PUBLISHED['pipeline']['step_ms']} ms on an RTX PRO 4000.")  # fmt: skip
-    sp = [D.opt(f"results/exp/unreal/{r}/split_s.json") for r in ("base", "v6")]
+    sp = sec_c.unreal_paired(D, tracks=("split_s",))
     sp_txt = ""
-    if all(sp):
-        a3, b3 = (round(x["frac_3_laps"] * x["flights"]) for x in sp)
-        sp_txt = (f"In Unreal it completes {b3} of {sp[1]['flights']} flights there and the published estimator {a3}. "
-                  if a3 != b3 else f"In Unreal it completes {b3} of {sp[1]['flights']} flights there, as the published estimator does. ")  # fmt: skip
-    ev = sec_c.paired(D, "results/exp/stage4_iter3/v6/eval_x1.json", "results/exp/stage4_iter3/v6_ev5/eval_x1.json", optional=True)
+    if sp:
+        s = sp["split_s"]
+        a3, b3 = sec_c.n3(s, "a"), sec_c.n3(s, "b")
+        sp_txt = (f"In Unreal it completes {b3} of {s['flights']} flights there and the published estimator {a3}. "
+                  if a3 != b3 else f"In Unreal it completes {b3} of {s['flights']} flights there, as the published estimator does. ")  # fmt: skip
+    ev = sec_c.paired(D, "results/exp/stage4/v6/eval_x1.json", "results/exp/stage4/v6_ev5/eval_x1.json", optional=True)
+    ev3 = sec_c.paired(D, "results/exp/stage4_iter3/v6/eval_x1.json", "results/exp/stage4_iter3/v6_ev5/eval_x1.json", optional=True)
     ev_txt = ""
     if ev:
         cd = ev["climb_dive"]
+        calm = all(r["lost"] <= r["gained"] or r["p_mcnemar"] >= 0.05 for r in ev.values())
+        ev_txt = (f"<li><b>Put the faster relock in the preset</b> once it holds in Unreal. At the noise-model level it wins "
+                  f"{cd['gained']} climb-and-dive flights and loses {cd['lost']}"
+                  + (", and no track set gets worse by more than chance.</li>" if calm else ".</li>"))  # fmt: skip
+    elif ev3:
+        cd = ev3["climb_dive"]
         ev_txt = (f"<li><b>Try a faster relock.</b> In one run with the preset of round 3, halving the evidence a relock needs "
                   f"won {cd['gained']} flights and lost {cd['lost']} on the climb and dive. Over the seven track sets it won "
-                  f"{sum(r['gained'] for r in ev.values())} and lost {sum(r['lost'] for r in ev.values())}, so it is not in v6, "
+                  f"{sum(r['gained'] for r in ev3.values())} and lost {sum(r['lost'] for r in ev3.values())}, so it is not in v6, "
                   f"but it is the first thing I would test again.</li>")  # fmt: skip
+    traced = D.opt("results/exp/diag_lost/layouts_x1_pair.json") is not None
+    lost_txt = ("I traced them above. Most start with the wrong next gate, and v6 puts it right too late. Against the flights "
+                "won they are few, but they are real flights." if traced else
+                "Each of these numbers is small against the flights won, but they are real flights and I have not traced them all.")  # fmt: skip
+    dive_txt = ("" if D.opt("results/exp/diag_acro/split_s_perfect_pair.json") else
+                "<li><b>Understand the split-S dive.</b> The course-order prior is out and I cannot say why it hurt. That track "
+                "deserves traces of its own, as the flat tracks had.</li>")  # fmt: skip
+    p6 = sec_c.paired(D, "results/exp/stage4/v6/eval_x1.json", "results/exp/stage4/p6/eval_x1.json", optional=True)
+    if p6:
+        lose = [NAMES[n].lower() for n, r in sec_c.ordered(p6).items() if r["p_mcnemar"] < 0.05 and r["gained"] < r["lost"]]
+        policy_li = ("<li><b>One training run.</b> The policy retrained on v6 is one run of the published recipe. It completes "
+                     "more flights than the published policy on v6"
+                     + (f" but loses on the {' and the '.join(lose)}" if lose else "")
+                     + ", and part of each difference may come from the run rather than from the estimator. The rest of this "
+                     "report uses the published policy.</li>")  # fmt: skip
+        policy_next = ("<li><b>Train the policy on v6 with more seeds</b>, and trace how the retrained policy flies the start "
+                       "of the climb and dive.</li>")  # fmt: skip
+    else:
+        policy_li = ("<li><b>One policy.</b> The published policy learned to fly on the published estimator and its errors. It "
+                     "was not retrained on v6, so the results show what the estimator alone buys. A policy trained on v6 could "
+                     "gain more, or could have learned habits that v6 no longer needs.</li>")  # fmt: skip
+        policy_next = "<li><b>Retrain the policy on v6</b> with the published recipe and compare on the same flights.</li>"
     return f"""
 <p class="lede">What the numbers above do not show, and what I would do with more time on the machine.</p>
 <h3>Limits</h3>
@@ -185,11 +231,9 @@ def limits(D) -> str:
 <li><b>Simulation only.</b> Nothing here has flown. The detector noise model and the Unreal scene are the project's own.</li>
 <li><b>The split-S result is thin.</b> v6 was built on the flat tracks and repaired for the split-S after one failed
 check. {sp_txt}Another track that doubles back or flies inverted could show a fault these did not.</li>
-<li><b>One policy.</b> The published policy learned to fly on the published estimator and its errors. It was not retrained
-on v6, so the results show what the estimator alone buys. A policy trained on v6 could gain more, or could have
-learned habits that v6 no longer needs.</li>
-<li><b>v6 loses some flights the published estimator completed.</b> With the detector noise model that is {lost}. Each
-of these numbers is small against the flights won, but they are real flights and I have not traced them all.</li>
+{policy_li}
+<li><b>v6 loses some flights the published estimator completed.</b> With the detector noise model that is {lost}.
+{lost_txt}</li>
 <li><b>The standstill rule leans on the policy.</b> It works because this policy hovers when it is shown a course it
 cannot fly. A policy that flies on regardless would never trigger it.</li>
 <li><b>Small Unreal samples.</b> {ue_txt}The noise-model level carries the statistical weight, and the Unreal runs check
@@ -204,10 +248,9 @@ took {wall[1]:.0f} s on v6 against {wall[0]:.0f} s on the published estimator, c
 <ul>
 <li><b>Give the pipeline its start gate</b> when the track has legs that look alike, or let the policy look around
 before it commits. The measurement above says how much that is worth.</li>
-<li><b>Understand the split-S dive.</b> The course-order prior is out and I cannot say why it hurt. That track deserves
-traces of its own, as the flat tracks had.</li>
+{dive_txt}
 {ev_txt}
-<li><b>Retrain the policy on v6</b> with the published recipe and compare on the same flights.</li>
+{policy_next}
 <li><b>Evaluate more Unreal flights</b> per track, several hundred, so that the Unreal level can carry a result alone.</li>
 <li><b>Have card 1 looked at</b> before anyone depends on it.</li>
 </ul>

@@ -3,7 +3,8 @@
 # 2,048), under v6 and under v6 with the course-order prior of round 3 (order_weight=0.15), and the flights the
 # prior loses.
 #   diag_acro.sh [CONDITIONS]     default "perfect x1"
-# Output: runs/exp/diag_acro/split_s_<condition>_<v6|order>.npz, split_s_<condition>_order_lost_stats.json, _sheet.png
+# Output: runs/exp/diag_acro/split_s_<condition>_<v6|order>.npz, split_s_<condition>_order_lost_stats.json, _sheet.png,
+# split_s_<condition>_pair.json (scripts/diag_pair.py: how the flights each loses against the other start)
 set -uo pipefail
 . "${FPVW:?set FPVW to the work folder on the GPU server}/env.sh"
 cd "$FPVW/src/fpv-racing"
@@ -29,11 +30,14 @@ cond = sys.argv[1]
 for v, ref in (("v6", "runs/exp/acro/v6"), ("order", "runs/exp/acro_iter3/t1")):
     f = Path(ref) / f"acro_est_{cond}.json"
     if f.exists():
-        gates = np.array(json.loads(f.read_text())["per_flight"]["gates"])
-        same = np.load(f"runs/exp/diag_acro/split_s_{cond}_{v}.npz")["passed"].sum(0) == gates
-        print(f"[acro-diag] {cond} {v}: {same.sum()} of {same.size} flights pass as many gates as in {f}")
+        pf = json.loads(f.read_text())["per_flight"]
+        z = np.load(f"runs/exp/diag_acro/split_s_{cond}_{v}.npz")
+        gates, three = z["passed"].sum(0), (z["passed"].sum(0) >= 18) == (np.array(pf["gates"]) >= 18)
+        print(f"[acro-diag] {cond} {v}: of {gates.size} flights, {(gates == pf['gates']).sum()} pass as many gates as in {f}, "
+              f"{three.sum()} end the same way (three laps or not), {(z['alive'].sum(0) == pf['steps']).sum()} last as long")
 EOF
   JAX_PLATFORMS=cpu $PY scripts/diag_belief_plot.py $OUT/split_s_${cond}_order.npz --completed-by $OUT/split_s_${cond}_v6.npz \
     --out $OUT/split_s_${cond}_order_lost 2>&1 | grep -E '"failed"|wrote|Error'
+  $PY scripts/diag_pair.py $OUT/split_s_${cond}_v6.npz $OUT/split_s_${cond}_order.npz --names v6 order --out $OUT/split_s_${cond}_pair.json
 done
 echo "[acro-diag] $(date '+%T') done"

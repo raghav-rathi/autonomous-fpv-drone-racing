@@ -43,6 +43,7 @@ def paired_table(res: dict, names: tuple[str, str] = ("Published", "v6"), flight
     rows = []
     for n, r in res.items():
         d = 100 * (r["b_3laps"] - r["a_3laps"])
+        d = 0.0 if abs(d) < 0.05 else d  # no "−0.0"
         cls = ("up" if d > 0 else "down") if r["p_mcnemar"] < 0.05 and abs(d) >= 0.05 else ""
         mid = ([f"{r['flights']:,}", pct(r["a_3laps"]), f'<span class="{cls}">{pct(r["b_3laps"])}</span>'] if flights else
                [pct(r["a_3laps"]), pct(r["b_3laps"]), f'<span class="{cls}">{d:+.1f}</span>'.replace("-", "−")])  # fmt: skip
@@ -218,18 +219,19 @@ def stage5(D) -> str:
 UNREAL_TRACKS = ("slalom", "figure8", "climb_dive", "sprint_hairpin", "circuit", "clockwise")  # flown by the general policy
 
 
-def unreal_blocks(D, est: str) -> dict:
-    """Per-flight Unreal results of one estimator by track. A second set of flights of a track (folder suffix _more) is
-    joined to the first: lap time weighted by laps, wrong-pose share by steps."""
+def unreal_blocks(D, est: str, tracks: tuple[str, ...] = UNREAL_TRACKS) -> dict:
+    """Per-flight Unreal results of one estimator by track. Further sets of flights of a track (folder suffixes _more and
+    _big) are joined to the first: lap time weighted by laps, wrong-pose share by steps. A flight is (batch, index), so
+    sets drawn from batches of different sizes stay apart."""
     out = {}
-    for tag in ("", "_more"):
-        for block in UNREAL_TRACKS:
+    for tag in ("", "_more", "_big"):
+        for block in tracks:
             d = D.opt(f"results/exp/unreal/{est}{tag}/{block}.json")
             if not d:
                 continue
             pf, laps, steps = d["per_flight"], d["lap_time_s"]["n_flying_laps"], d["steps"]
-            b = dict(gates=list(pf["gates"]), outcome=list(pf["outcome"]), ids=list(d["idx"]), laps=laps, steps=steps,
-                     lap=d["lap_time_s"]["flying_mean"], pose_wrong=d["perception"]["next_pose_wrong_step_frac"])  # fmt: skip
+            b = dict(gates=list(pf["gates"]), outcome=list(pf["outcome"]), ids=[(d["batch"], i) for i in d["idx"]], laps=laps,
+                     steps=steps, lap=d["lap_time_s"]["flying_mean"], pose_wrong=d["perception"]["next_pose_wrong_step_frac"])  # fmt: skip
             if block in out:
                 o = out[block]
                 n_l, n_s = o["laps"] + laps, o["steps"] + steps
@@ -240,13 +242,13 @@ def unreal_blocks(D, est: str) -> dict:
     return out
 
 
-def unreal_paired(D):
-    """Published estimator against v6 on the Unreal flights both have flown, by track; None before the first pair."""
+def unreal_paired(D, a: str = "base", b: str = "v6", tracks: tuple[str, ...] = UNREAL_TRACKS):
+    """Two Unreal runs (default: published estimator against v6) on the flights both have flown, by track; None before
+    the first pair."""
     import compare_runs
 
-    a, b = unreal_blocks(D, "base"), unreal_blocks(D, "v6")
-    res = compare_runs.compare(a, b)
-    return {n: res[n] for n in UNREAL_TRACKS if n in res} or None
+    res = compare_runs.compare(unreal_blocks(D, a, tracks), unreal_blocks(D, b, tracks))
+    return {n: res[n] for n in tracks if n in res} or None
 
 
 def n3(r: dict, side: str) -> int:
@@ -339,8 +341,27 @@ def split_s(D) -> str:
         return pending("results/exp/acro*/<run>/acro_est_*.json, results/exp/unreal*/<run>/split_s.json")
     (_, pn, pu), (_, rn, ru), (_, vn, vu) = data
     gated = noise("acro_iter3/ofl")
-    unknown = (f" I do not know how the prior does the damage. Letting it act only before the first lock left "
-               f"{gated['perfect']['dive']} crashes, so it is not a matter of unseating a belief in flight." if gated else "")  # fmt: skip
+    how = ""
+    pr, ls = D.opt("results/exp/diag_acro/split_s_perfect_pair.json"), D.opt("results/exp/diag_acro/split_s_perfect_order_lost_stats.json")
+    if pr and ls:
+        r = pr["lost_by_b"]  # the flights v6 with the prior ("order") loses against v6
+        o, v = r["order"], r["v6"]
+        g1 = {k.split("->")[1]: c for k, c in o["start"].items() if k.startswith("G1->")}  # G1, the high gate
+        named = " or ".join(", ".join(sorted(g1)).rsplit(", ", 1))
+        v6_g1 = sum(c for k, c in v["start"].items() if k.startswith("G1->"))
+        how = (f"Traces of the same {pr['flights']:,} flights on v6 with and without the prior show where it does the damage. "
+               f"With the prior v6 loses {r['n']} flights it otherwise completes. {sum(g1.values())} of them start in front of the "
+               f"high gate, G1, and {o['one_gate_at_start']} begin with a single gate in view. A single gate fits any place in the "
+               f"list. Without the prior v6 names it G1{'' if v6_g1 == 0 else f' in all but {v6_g1}'}. With it, that gate is named "
+               f"{named}. The drone goes through it at {o['pass1_s']:.1f} s and pulls into the dive on a wrong belief, and "
+               f"{o['never_right']} of these flights end before the belief is put right, at a median of {o['end_s'][1]:.1f} s, "
+               f"{ls['outcome'].get('gate_crash', 0)} of them in a gate.")  # fmt: skip
+        if gated:
+            how += (f" Letting the prior act only before the first lock had left {gated['perfect']['dive']} crashes, which fits. The "
+                    f"damage is done at the first lock.")  # fmt: skip
+    elif gated:
+        how = (f"I do not know how the prior does the damage. Letting it act only before the first lock left "
+               f"{gated['perfect']['dive']} crashes, so it is not a matter of unseating a belief in flight.")  # fmt: skip
     rows = [[name, pct(nz["perfect"]["three"]), str(nz["perfect"]["dive"]), pct(nz["x1"]["three"]), str(nz["x1"]["dive"]),
              f"{ue['three']} of {ue['n']}", str(ue["crashes"])] for name, nz, ue in data]  # fmt: skip
     x1 = paired(D, "results/exp/acro/base/acro_est_x1.json", "results/exp/acro/v6/acro_est_x1.json", optional=True)["split_s"]
@@ -383,7 +404,8 @@ faults here, and each showed at one level only.</p>
 <p>At the noise-model level the preset of round 3 crashed in the dive {rn["perfect"]["dive"]} times with exact corners,
 against {pn["perfect"]["dive"]}. Taking the fixes out one at a time on this track pointed at the course-order prior,
 which preferred matchings that name the gates in view as the next gate and the one after it. Without it the count fell
-to {no_order["perfect"]["dive"]}.{unknown}{flat_txt} I took it out.</p>
+to {no_order["perfect"]["dive"]}.{flat_txt} I took it out.</p>
+{f"<p>{how}</p>" if how else ""}
 <h4>A tilt measured from a gate too close</h4>
 <p>In Unreal the preset of round 3 had {crashes(ru["crashes"])} in {ru["n"]} flights, against {pu["crashes"]}, and
 without the prior it still had {no_order_ue["crashes"]}.{pattern} I traced it to the fast tilt fix. That fix took the
@@ -454,13 +476,221 @@ well. The two readings disagree about the third gate. One says it is round the c
 straight on. The third gate does not come into view until the drone is through the second one, so the estimator has to
 guess, and when it guesses wrong the policy flies straight on and the corner gate leaves the picture before the estimator
 can change its mind. The slalom has the same trap on its two long legs.</p>
-<p>No rule in the estimator can fix this. The camera does not have the information. What would is one more fact given
-before the flight, the number of the first gate. The repository has that option, <code>--known-start</code>.</p>
+<p>No rule in the estimator can make the first guess right. The camera does not have the information. What would is
+one more fact given before the flight, the number of the first gate. The repository has that option,
+<code>--known-start</code>.</p>
 {known_txt}
+{lost_traced(D)}
+{faster_relock(D)}
+"""
+
+
+def lost_traced(D) -> str:
+    """The flights v6 loses against the published estimator at x1, traced again (server/diag_lost.sh)."""
+    lp = [D.opt(f"results/exp/diag_lost/{b}_x1_pair.json") for b in ("random", "layouts")]
+    cd = D.opt("results/exp/diag_lost/climb_dive_x1_v6_lost_stats.json")
+    if not all(lp):
+        return ""
+
+    def tot(direction: str, who: str, key: str) -> int:
+        return sum(p[direction][who][key] for p in lp)
+
+    def one_ahead(start: dict) -> int:
+        return sum(c for k, c in start.items() if (int(k.split("->")[1][1:]) - int(k.split("->")[0][1:])) % 6 == 1)
+
+    lost, lay = sum(p["lost_by_b"]["n"] for p in lp), lp[1]["lost_by_b"]
+    ahead = sum(one_ahead(p["lost_by_b"]["v6"]["start"]) for p in lp)
+    won, lay_a = sum(p["lost_by_a"]["n"] for p in lp), lp[1]["lost_by_a"]
+    v_right = "puts every one right" if tot("lost_by_a", "v6", "never_right") == 0 else \
+        f"puts all but {tot('lost_by_a', 'v6', 'never_right')} right"  # fmt: skip
+    sheet = ""
+    if cd and D.path("results/exp/diag_lost/climb_dive_x1_v6_lost_sheet.png").exists():
+        sheet = fig(D.image("results/exp/diag_lost/climb_dive_x1_v6_lost_sheet.png", "Climb-and-dive flights v6 loses, top view"),
+                    f"<b>Twenty of the {cd['failed']} climb-and-dive flights v6 loses, top view, detector noise model.</b> Drawn "
+                    f"as the sheets above. The path is grey where the belief is right, orange where the estimator names the "
+                    f"wrong list gate but shows it in the right place, and red where it shows the next gate somewhere else. A "
+                    f"red cross is the crash. Click to enlarge.", wide=True)  # fmt: skip
+    cd_txt = (f" {cd['failed']} of the {lost} are on the climb and dive, and v6 starts "
+              f"{round(cd['index_wrong_at_start_failed'] * cd['failed'])} of those wrong.") if cd else ""  # fmt: skip
+    return f"""
+<h4>The flights v6 loses</h4>
+<p>The paired tables count {lost} flights that v6 loses and the published estimator completes. I flew those flights
+again with belief traces, and they look alike. v6 starts {tot("lost_by_b", "v6", "wrong_at_start")} of them with the
+wrong next gate, and in {ahead} of those it shows the gate after the one in front. The first legs fit that belief as well
+as the true one, so the drone gets through the first gates on it. {tot("lost_by_b", "v6", "never_right")} of these
+flights end before v6 puts the index right, on the named tracks at a median of {lay["v6"]["end_s"][1]:.1f} s. The
+published estimator starts {tot("lost_by_b", "base", "wrong_at_start")} of the same flights wrong as well and completes
+all of them.{cd_txt}</p>
+{sheet}
+<p>For scale, the published estimator loses {won:,} flights that v6 completes. It starts
+{tot("lost_by_a", "base", "wrong_at_start"):,} of them wrong, and {tot("lost_by_a", "base", "never_right"):,} of those end
+before it puts the index right. v6 starts {tot("lost_by_a", "v6", "wrong_at_start")} of the same flights wrong and
+{v_right}, on the named tracks at a median of {lay_a["v6"]["right_again_s"][1]:.1f} s.</p>
+"""
+
+
+def faster_relock(D) -> str:
+    """v6 with half the relock evidence (reloc_evidence 5 instead of 10) against v6, the same flights."""
+    import compare_runs
+
+    ev = paired(D, "results/exp/stage4/v6/eval_x1.json", "results/exp/stage4/v6_ev5/eval_x1.json", optional=True)
+    ea = {c: paired(D, f"results/exp/acro/v6/acro_est_{c}.json", f"results/exp/acro/v6_ev5/acro_est_{c}.json", optional=True)
+          for c in ("x1", "perfect")}  # fmt: skip
+    if not ev or not all(ea.values()):
+        return ""
+    ev = ordered(ev)
+    cd, sx = ev["climb_dive"], ea["x1"]["split_s"]
+    won, lost = sum(r["gained"] for r in ev.values()), sum(r["lost"] for r in ev.values())
+    worse = [n for n, r in ev.items() if r["lost"] > r["gained"] and r["p_mcnemar"] < 0.05] + \
+        [c for c, r in ea.items() if r["split_s"]["lost"] > r["split_s"]["gained"] and r["split_s"]["p_mcnemar"] < 0.05]  # fmt: skip
+    rows = ev | {"Split-S, detector noise": sx, "Split-S, exact corners": ea["perfect"]["split_s"]}
+    return f"""
+<h4>Changing its mind sooner</h4>
+<p>The first guess cannot be made right without more information, but v6 can give up a wrong belief sooner. Halving the
+evidence a relock needs, <code>reloc_evidence</code> 5 instead of 10, does that. On the climb and dive it wins
+{cd["gained"]} flights and loses {cd["lost"]}, {p_text(cd["p_mcnemar"])}. Over the seven track sets it wins {won} and
+loses {lost}, {p_text(compare_runs.mcnemar_exact(won, lost))}, and on the split-S with detector noise it wins
+{sx["gained"]} and loses {sx["lost"]}. {"No track set gets worse by more than chance." if not worse else
+"It loses flights beyond chance on " + ", ".join(NAMES.get(n, n).lower() for n in worse) + "."}</p>
+{paired_table(rows, names=("v6", "v6, faster relock"), lap=False)}
+<p>I left the preset as it is, because every other run in this report used it, and the Unreal runs have not seen the
+faster relock. <code>--est v6 reloc_evidence=5.0</code> turns it on.</p>
+"""
+
+
+def _pool(res: dict) -> dict:
+    """A paired comparison pooled over its blocks."""
+    import compare_runs
+
+    g, l = sum(r["gained"] for r in res.values()), sum(r["lost"] for r in res.values())
+    return dict(flights=sum(r["flights"] for r in res.values()), a=sum(n3(r, "a") for r in res.values()),
+                b=sum(n3(r, "b") for r in res.values()), gained=g, lost=l, p=compare_runs.mcnemar_exact(g, l))  # fmt: skip
+
+
+def retrained_levels(D, pol: str = "p6") -> list[tuple[str, dict, dict]]:
+    """(level, published system against the retrained policy, published policy on v6 against the retrained policy),
+    pooled over the blocks of each level, for every level the retrained policies have flown."""
+    out = []
+
+    def add(label, bp, vp):
+        if bp and vp:
+            out.append((label, _pool(bp), _pool(vp)))
+
+    for c, label in (("perfect", "Noise model, exact corners"), ("x1", "Noise model, detector noise"), ("x2", "Noise model, twice the noise")):
+        add(label, paired(D, f"results/exp/stage4/base/eval_{c}.json", f"results/exp/stage4/{pol}/eval_{c}.json", optional=True),
+            paired(D, f"results/exp/stage4/v6/eval_{c}.json", f"results/exp/stage4/{pol}/eval_{c}.json", optional=True))  # fmt: skip
+    add("Synthetic renderer, random tracks",
+        paired(D, "results/exp/stage5/base/pooled.json", f"results/exp/stage5/{pol}/pooled.json", optional=True),
+        paired(D, "results/exp/stage5/v6/pooled.json", f"results/exp/stage5/{pol}/pooled.json", optional=True))  # fmt: skip
+    for t in UNREAL_TRACKS:
+        add(f"Unreal, {NAMES[t].lower()}", unreal_paired(D, "base", pol, (t,)), unreal_paired(D, "v6", pol, (t,)))
+    for c, label in (("perfect", "Split-S, exact corners"), ("x1", "Split-S, detector noise")):
+        add(label, paired(D, f"results/exp/acro/base/acro_est_{c}.json", f"results/exp/acro/{pol}/acro_est_{c}.json", optional=True),
+            paired(D, f"results/exp/acro/v6/acro_est_{c}.json", f"results/exp/acro/{pol}/acro_est_{c}.json", optional=True))  # fmt: skip
+    add("Split-S in Unreal", unreal_paired(D, "base", pol, ("split_s",)), unreal_paired(D, "v6", pol, ("split_s",)))
+    return out
+
+
+def retrained_table(levels: list) -> str:
+    def share(k: int, n: int) -> str:
+        return pct(k / n) if n >= 500 else f"{k} of {n}"
+
+    rows = [[label, f"{bp['flights']:,}", share(bp["a"], bp["flights"]), share(vp["a"], vp["flights"]),
+             f'<span class="{("up" if vp["gained"] > vp["lost"] else "down") if vp["p"] < 0.05 else ""}">{share(vp["b"], vp["flights"])}</span>',
+             f"+{vp['gained']} / −{vp['lost']}", p_text(vp["p"])] for label, bp, vp in levels]  # fmt: skip
+    return table(["Level", "Flights", "Published system", "Published policy, v6", "Retrained policy, v6", "Won / lost", "McNemar"],
+                 rows, num=(1, 2, 3, 4, 5, 6), wide=True, compact=True, wrapfirst=True)  # fmt: skip
+
+
+def retrained(D) -> str:
+    """The general policy (and the split-S policy) trained again on v6 with the published recipe (server/train_v6.sh)
+    and flown on the flights above."""
+    x1 = paired(D, "results/exp/stage4/v6/eval_x1.json", "results/exp/stage4/p6/eval_x1.json", optional=True)
+    m = D.opt("results/train/est_rand_v6/metrics.jsonl")
+    if not x1 or not m:
+        return ""
+    x1 = ordered(x1)
+    last = m[-1]
+    levels = retrained_levels(D)
+    noise = {label: vp for label, _, vp in levels if label.startswith("Noise model")}
+    mf = {r: mean_fail(D.get(f"results/exp/stage4/{r}/eval_x1.json")) for r in ("base", "v6", "p6")}
+    kn = paired(D, "results/exp/stage4/v6/eval_x1.json", "results/exp/stage4/v6/eval_x1_known.json")
+    pf = paired(D, "results/exp/stage4/v6/eval_perfect.json", "results/exp/stage4/p6/eval_perfect.json")
+    cd, cdp, sh = x1["climb_dive"], pf["climb_dive"], x1["sprint_hairpin"]
+    better = [n for n, r in x1.items() if r["p_mcnemar"] < 0.05 and r["gained"] > r["lost"] and n != "climb_dive"]
+    worse = [n for n, r in x1.items() if r["p_mcnemar"] < 0.05 and r["gained"] < r["lost"]]
+    worse_pf = [n for n, r in pf.items() if r["p_mcnemar"] < 0.05 and r["gained"] < r["lost"] and n not in worse]
+    lap = 100 * (sum(r["b_lap"] for r in x1.values()) / sum(r["a_lap"] for r in x1.values()) - 1)
+    every = all(r["b"] > r["a"] and r["p"] < 0.05 for r in noise.values())
+    nx = noise["Noise model, detector noise"]
+
+    def names(ns):
+        ns = ["the " + NAMES[n].lower() for n in ns]
+        return " and ".join(", ".join(ns).rsplit(", ", 1))
+
+    sy = next((vp for label, _, vp in levels if label.startswith("Synthetic")), None)
+    sy_txt = (f" With the real detector on rendered frames the two policies are level on the random tracks, {sy['b']} and "
+              f"{sy['a']} of {sy['flights']:,}, {p_text(sy['p'])}." if sy and sy["p"] >= 0.05 else "")  # fmt: skip
+    ue = [(label, vp) for label, _, vp in levels if label.startswith("Unreal, ")]
+    ue_txt = ""
+    if ue and all(vp["a"] == vp["b"] == vp["flights"] for _, vp in ue):
+        ue_txt = (" In Unreal both policies complete every flight they flew on v6, "
+                  + " and ".join(f"{vp['flights']} on the {label.split(', ', 1)[1]}" for label, vp in ue) + ".")  # fmt: skip
+    elif ue:
+        ue_txt = " In Unreal the retrained policy completes " + " and ".join(
+            f"{vp['b']} of {vp['flights']} on the {label.split(', ', 1)[1]}, against {vp['a']}" for label, vp in ue) + "."  # fmt: skip
+    worse_txt = ""
+    if worse:
+        w0 = x1[worse[0]]
+        worse_txt = (f"It loses on {names(worse)}" + (f", {pct(w0['a_3laps'])} to {pct(w0['b_3laps'])}" if len(worse) == 1 else "")
+                     + (f", and with exact corners on {names(worse_pf)}." if worse_pf else "."))  # fmt: skip
+    elif worse_pf:
+        worse_txt = f"With exact corners it loses on {names(worse_pf)}."
+    split_txt = ""
+    ac = {c: paired(D, f"results/exp/acro/v6/acro_est_{c}.json", f"results/exp/acro/p6/acro_est_{c}.json", optional=True)
+          for c in ("perfect", "x1")}  # fmt: skip
+    ma = D.opt("results/train/est_acro_v6/metrics.jsonl")
+    if all(ac.values()) and ma:
+        a, b = ac["perfect"]["split_s"], ac["x1"]["split_s"]
+        lap_s = 100 * (b["b_lap"] / b["a_lap"] - 1)
+        chance = all(r["p_mcnemar"] >= 0.05 for r in (a, b))
+        su = next((vp for label, _, vp in levels if label == "Split-S in Unreal"), None)
+        su_txt = ("" if not su else f" In Unreal it completes {su['b']} of {su['flights']} flights, as the published split-S policy "
+                  f"does." if su["a"] == su["b"] else f" In Unreal it completes {su['b']} of {su['flights']} flights, against {su['a']}.")  # fmt: skip
+        split_txt = (f"<p>The split-S policy was trained again the same way, from its own teacher, for "
+                     f"{ma[-1]['env_steps'] / 1e6:.0f} million steps up to iteration {ma[-1]['iteration']:,}, where the published "
+                     f"checkpoint was taken. With exact corners it completes {pct(a['b_3laps'])} of the split-S flights, against "
+                     f"{pct(a['a_3laps'])} for the published split-S policy on v6, and with detector noise {pct(b['b_3laps'])} "
+                     f"against {pct(b['a_3laps'])}"
+                     + (", neither difference beyond chance. " if chance else f", {p_text(a['p_mcnemar'])} and {p_text(b['p_mcnemar'])}. ")
+                     + f"Its laps take {abs(lap_s):.1f}% {'longer' if lap_s > 0 else 'less time'}.{su_txt}</p>")  # fmt: skip
+    return f"""
+<p>The published policy learned to fly on the published estimator, so some of what it does may suit that estimator's
+errors. I trained the general policy again on v6 with the published recipe. The arguments stored with the published
+checkpoint were used as they are, plus <code>--est v6</code>. That means the same teacher to start from, the same seed,
+the same PPO settings and {last["env_steps"] / 1e9:.1f} billion steps. It took {last["wall_s"] / 3600:.1f} hours on the RTX
+4090. Then it flew the same flights as the others.</p>
+{retrained_table(levels)}
+<p>{"At every noise level" if every else "At the noise-model level"} the retrained policy completes more flights of the
+seven track sets than the published policy on v6. With the detector noise model it wins {nx["gained"]} flights and loses
+{nx["lost"]}, {p_text(nx["p"])}, and fails {mf["p6"]:.2f}% of the flights on average against {mf["v6"]:.2f}%.{sy_txt}{ue_txt}
+The gain is not spread evenly.</p>
+{fig(paired_fig(x1, "Three-lap rate on v6, published policy against the retrained policy", lo=90, names=("published policy", "retrained policy")),
+     "<b>Published policy against the retrained policy, both on v6,</b> detector noise model, the same 2,048 flights per track set. 95% intervals, exact McNemar test.")}
+{paired_table(x1, names=("Published policy", "retrained"))}
+<p>The climb and dive goes from {pct(cd["a_3laps"])} to {pct(cd["b_3laps"])}, close to the
+{pct(kn["climb_dive"]["b_3laps"])} that an announced start gate gives v6, and with exact corners the retrained policy
+completes {n3(cdp, "b"):,} of {cdp["flights"]:,} flights there. A policy that learned on v6 copes with the start that no
+estimator rule could resolve. I have not traced how it does it.{f" It also gains on {names(better)}." if better else ""}
+{worse_txt} Its laps take {abs(lap):.1f}% {"longer" if lap > 0 else "less time"} on average.</p>
+{split_txt}
+<p>One training run is one sample. The published policies are one run each as well, so part of each difference may
+come from the run and not from the estimator.</p>
 """
 
 
 def results(D) -> str:
+    rt = retrained(D)
     return f"""
 <p class="lede">The same published policy flies the same flights twice, once on the published estimator and once on v6.
 Each flight is paired with itself, so the comparison counts the flights that changed and tests whether that count could
@@ -481,6 +711,7 @@ be chance.</p>
 {split_s(D)}
 <h3>What still fails</h3>
 {remaining(D)}
+{f"<h3>A policy trained on v6</h3>{rt}" if rt else ""}
 """
 
 
@@ -511,8 +742,8 @@ def incident(D) -> str:
     return f"""
 <p class="lede">On the first evening one of the two graphics cards dropped off the PCI bus under my load, and the reboot
 that should have cleared it hung. The server was unreachable for 14 hours, until someone power-cycled it the next
-morning. The same card has dropped three more times since, while none of my jobs ran. This section is the account
-of that.</p>
+morning. The same card has dropped four more times since. Three of those came while none of my jobs ran, and one in a
+load test the owner asked for. This section is the account of that.</p>
 <ul class="timeline">
 <li><time>Aug 20 to Nov 5</time>The kernel log holds 14 earlier entries of the same fault on the same card, <code>NVRM: Xid 79, GPU has fallen off the bus</code> at PCI address 42:00. They predate this work.</li>
 <li><time>Nov 22, afternoon</time>I ran jobs on both cards at once.</li>
@@ -523,6 +754,8 @@ of that.</p>
 <li><time>Nov 23, morning</time>Three web servers of other projects had been started by hand and did not come back with the machine. The owner asked me to start them again. I did, with the settings their own scripts and logs showed, and checked that each one answers.</li>
 <li class="bad"><time>Nov 24, 01:41 and 23:52</time>Xid 79 on card 1 twice, with no job of mine on the machine. My last GPU job had ended at 17:06 on Nov 23. The server was restarted at 10:04 in between.</li>
 <li class="bad"><time>Nov 30, 01:22</time>Xid 79 on card 1, three and a half days after a restart on Nov 26. CUDA fails on both cards until the next reboot.</li>
+<li class="bad"><time>Nov 30, 15:21</time>At the owner's request I capped both cards at 300 W and loaded both at once. Card 1 fell off the bus after 67 seconds, drawing its capped 300 W at 64 °C. Card 0 ran on at 300 W.</li>
+<li><time>Nov 30, 16:16 to 16:36</time>After the owner worked on the cards, both ran under full load without a fault, 7.5 minutes at 300 W each and then 11.5 minutes with card 0 drawing up to 561 W and card 1 up to its 450 W limit.</li>
 </ul>
 <h3>What I changed afterwards</h3>
 <ul>
@@ -532,7 +765,7 @@ of that.</p>
 <li>Queues stop at the first slice that fails.</li>
 <li>Jobs run at a lower priority than other people's work.</li>
 </ul>
-{callout("<p>Card 1 has logged the same fault 18 times between Aug 20 and Nov 30. A restart does not cure it. The card failed again 14 hours after the restart of Nov 24 and three and a half days after the one of Nov 26. In 15 of the 18 the driver marked card 0 as needing a reboot too, so one faulty card takes both out of service. I would have it reseated and its power cabling checked, or replaced, before anyone relies on the machine for a long run. I did not use it again. On the morning of Nov 23 another user's job was running on it.</p>", "warn", "For whoever maintains the machine")}
+{callout("<p>Card 1 has logged the same fault 19 times between Aug 20 and Nov 30. A restart does not cure it. The card failed again 14 hours after the restart of Nov 24 and three and a half days after the one of Nov 26. In 16 of the 19 the driver marked card 0 as needing a reboot too, so one faulty card takes both out of service. The drop of Nov 30 came with both cards held at 300 W and the processor idle, far below the 1,600 W the power supply is rated for. That points at card 1, its power cable or its slot rather than at the supply. The runs after the owner's work on the cards are short, so I would still watch the kernel log for <code>Xid 79</code> before anyone relies on the machine for a long run. Apart from the owner's load tests I did not use card 1 again. On the morning of Nov 23 another user's job was running on it.</p>", "warn", "For whoever maintains the machine")}
 """
 
 

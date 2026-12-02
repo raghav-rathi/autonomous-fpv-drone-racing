@@ -130,6 +130,7 @@ def main():
     ap.add_argument("--t-max", type=float, default=None, help="draw only the first seconds of each flight")
     ap.add_argument("--only", default=None, help="keep failures with this first_wrong / outcome label on the sheet")
     ap.add_argument("--completed-by", default=None, help="trace of the same flights: keep the failures it completed")
+    ap.add_argument("--layout", default=None, help="keep the failures on this layout (a --block layouts trace)")
     args = ap.parse_args()
     z = dict(np.load(args.trace, allow_pickle=False))
     summary = json.loads(str(z.pop("summary")))
@@ -147,6 +148,8 @@ def main():
             r["batch_flight"] = int(fidx[r["flight"]])
             if summary.get("layouts"):
                 r["layout"] = summary["layouts"][r["batch_flight"] // summary["episodes"]]
+    if args.layout:
+        rows = [r for r in rows if r.get("layout") == args.layout]
     n = z["alive"].shape[1]
 
     def count(key, sel=rows):

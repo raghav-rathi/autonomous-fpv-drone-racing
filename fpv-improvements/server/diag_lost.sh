@@ -2,9 +2,9 @@
 # Belief traces of the flights v6 and the published estimator end differently at noise x1, the flights of
 # runs/exp/stage4/{base,v6}/eval_x1.json (random tracks: seed 7000; the six layouts: one batch, seed 7020).
 # scripts/diag_belief.py flies each whole batch and keeps those flights, scripts/diag_belief_plot.py describes the
-# flights each estimator loses against the other.
+# flights each estimator loses against the other, scripts/diag_pair.py how those flights start.
 #   diag_lost.sh
-# Output: runs/exp/diag_lost/<random|layouts>_x1_<base|v6>.npz, <..>_lost_stats.json, <..>_lost_sheet.png
+# Output: runs/exp/diag_lost/<random|layouts>_x1_<base|v6>.npz, <..>_lost_stats.json, <..>_lost_sheet.png, <..>_pair.json
 set -uo pipefail
 . "${FPVW:?set FPVW to the work folder on the GPU server}/env.sh"
 cd "$FPVW/src/fpv-racing"
@@ -51,5 +51,8 @@ EOF
     JAX_PLATFORMS=cpu $PY scripts/diag_belief_plot.py $OUT/${block}_x1_$est.npz --completed-by $OUT/${block}_x1_$other.npz \
       --out $OUT/${block}_x1_${est}_lost 2>&1 | grep -E '"failed"|wrote|Error'
   done
+  [ $block = layouts ] && JAX_PLATFORMS=cpu $PY scripts/diag_belief_plot.py $OUT/layouts_x1_v6.npz \
+    --completed-by $OUT/layouts_x1_base.npz --layout climb_dive --out $OUT/climb_dive_x1_v6_lost 2>&1 | grep -E '"failed"|wrote|Error'
+  $PY scripts/diag_pair.py $OUT/${block}_x1_base.npz $OUT/${block}_x1_v6.npz --names base v6 --out $OUT/${block}_x1_pair.json
 done
 echo "[lost] $(date '+%T') done"

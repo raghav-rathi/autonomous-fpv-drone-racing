@@ -26,6 +26,13 @@ sys.path.insert(0, str(REPO / "scripts"))
 PAGES = {"report": ("content", "fpv-racing-report.html"), "compare": ("compare", "fpv-racing-comparison.html")}
 
 
+def _load(p: Path):
+    """A JSON file, or the list of records of a JSON Lines file (.jsonl)."""
+    if p.suffix == ".jsonl":
+        return [json.loads(line) for line in p.read_text().splitlines() if line.strip()]
+    return json.loads(p.read_text())
+
+
 class Data:
     """Result files by short name; `get` returns None for a missing file in draft mode and raises otherwise."""
 
@@ -42,12 +49,12 @@ class Data:
             if self.draft:
                 return None
             raise FileNotFoundError(f"result file missing: {p} (use --draft to build without it)")
-        return json.loads(p.read_text())
+        return _load(p)
 
     def opt(self, rel: str):
         """An input a section can do without: its JSON, or None when the file is not there (never an error)."""
         p = self.path(rel)
-        return json.loads(p.read_text()) if p.exists() else None
+        return _load(p) if p.exists() else None
 
     def image(self, rel: str, alt: str) -> str:
         p = self.path(rel)

@@ -1,0 +1,117 @@
+{
+ "a": "runs/exp/diag_acro/split_s_x1_v6.npz",
+ "b": "runs/exp/diag_acro/split_s_x1_order.npz",
+ "names": [
+  "v6",
+  "order"
+ ],
+ "flights": 2048,
+ "three_laps": {
+  "v6": 2015,
+  "order": 2001
+ },
+ "wrong_at_start": {
+  "v6": 187,
+  "order": 224
+ },
+ "lost_by_b": {
+  "n": 21,
+  "lost_by": "order",
+  "completed_by": "v6",
+  "order": {
+   "wrong_at_start": 21,
+   "right_again_s": [
+    1.5,
+    2.62,
+    2.86
+   ],
+   "never_right": 16,
+   "end_s": [
+    2.22,
+    2.36,
+    3.72
+   ],
+   "pass1_s": 1.08,
+   "pass2_s": null,
+   "n_pass2": 0,
+   "start": {
+    "G1->G4": 9,
+    "G1->G6": 8,
+    "G1->G3": 3,
+    "G4->G5": 1
+   },
+   "one_gate_at_start": 20
+  },
+  "v6": {
+   "wrong_at_start": 1,
+   "right_again_s": [
+    1.5,
+    1.5,
+    1.5
+   ],
+   "never_right": 0,
+   "end_s": [
+    30.0,
+    30.0,
+    30.0
+   ],
+   "pass1_s": 1.06,
+   "pass2_s": 2.64,
+   "n_pass2": 21,
+   "start": {
+    "G4->G5": 1
+   },
+   "one_gate_at_start": 20
+  }
+ },
+ "lost_by_a": {
+  "n": 7,
+  "lost_by": "v6",
+  "completed_by": "order",
+  "v6": {
+   "wrong_at_start": 6,
+   "right_again_s": [
+    1.14,
+    1.42,
+    1.52
+   ],
+   "never_right": 2,
+   "end_s": [
+    1.5,
+    1.84,
+    5.31
+   ],
+   "pass1_s": 1.12,
+   "pass2_s": 1.91,
+   "n_pass2": 2,
+   "start": {
+    "G4->G1": 5,
+    "G3->G1": 1
+   },
+   "one_gate_at_start": 4
+  },
+  "order": {
+   "wrong_at_start": 4,
+   "right_again_s": [
+    0.66,
+    0.99,
+    1.43
+   ],
+   "never_right": 0,
+   "end_s": [
+    30.0,
+    30.0,
+    30.0
+   ],
+   "pass1_s": 1.12,
+   "pass2_s": 1.9,
+   "n_pass2": 7,
+   "start": {
+    "G4->G1": 2,
+    "G4->G3": 1,
+    "G3->G1": 1
+   },
+   "one_gate_at_start": 4
+  }
+ }
+}
